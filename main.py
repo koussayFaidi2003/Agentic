@@ -3,15 +3,21 @@ main.py — Backend FastAPI pour Dalila (Use Case 1 : Assistante IA Investisseur
 """
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from pathlib import Path
 from typing import Optional
+import io
+import re
 import uuid
 
 import database as db
 import agent as dalila_agent
+import ontology
+import semantic_search
+import learning
+import services_afi
 
 app = FastAPI(
     title="Dalila — Assistante IA Investisseurs AFI",
@@ -61,6 +67,33 @@ class FeedbackRequest(BaseModel):
 class AddSourceUrlRequest(BaseModel):
     url: str
     titre: Optional[str] = None
+
+
+class TtsRequest(BaseModel):
+    text: str
+    lang: Optional[str] = "fr"
+
+
+class SparqlRequest(BaseModel):
+    query: str
+
+
+class LearningProposeRequest(BaseModel):
+    question: str
+    answer: str
+    mots_cles: Optional[str] = ""
+    lang: Optional[str] = "fr"
+    source_ref: Optional[str] = "agent_afi"
+
+
+class BesoinRequest(BaseModel):
+    session_id: Optional[str] = None
+    question: str
+    lieux: Optional[str] = ""
+    superficie: Optional[str] = ""
+    secteurs: Optional[str] = ""
+    budget: Optional[str] = ""
+    lang: Optional[str] = "fr"
 
 
 @app.get("/api/health")
@@ -218,3 +251,177 @@ def add_url_source(req: AddSourceUrlRequest):
 
     saved = db.add_source_url(req.url, titre, clean_text)
     return {"status": "added", "ssl_warning": ssl_warning, **saved}
+
+
+def _arabizi_to_arabic(text: str) -> str:
+    """Translittère les mots arabizi courants (7, 3, 9, 5, 8, 2) en arabe avant synthèse vocale TTS (BF8)."""
+    lex = {
+        "n7eb": "نحب", "nheb": "نحب", "3andi": "عندي", "andi": "عندي",
+        "bech": "باش", "bch": "باش", "chnouma": "شنومة", "chnowa": "شنوة",
+        "kifech": "كيفاش", "9at3a": "قطعة", "kat3a": "قطعة", "ardh": "أرض",
+        "wra9": "وراق", "min7a": "منحة", "flous": "فلوس", "soum": "سوم",
+        "manta9a": "منطقة", "sina3iya": "صناعية", "machrou3": "مشروع",
+        "ma3mel": "معمل", "f": "في", "fi": "في", "ou": "و", "w": "و",
+        "sfax": "صفاقس", "tunis": "تونس", "sousse": "سوسة", "bizerte": "بنزرت",
+    }
+    def _conv_word(m: re.Match) -> str:
+        w = m.group(0)
+        low = w.lower()
+        if low in lex:
+            return lex[low]
+        if not re.search(r"[a-zA-Z][235789]|[235789][a-zA-Z]", low):
+            return w
+        out = low
+        for dg, ar in [("ch", "ش"), ("kh", "خ"), ("gh", "غ"), ("th", "ث"), ("dh", "ذ"), ("ou", "و")]:
+            out = out.replace(dg, ar)
+        trans = str.maketrans({
+            "7": "ح", "3": "ع", "9": "ق", "5": "خ", "8": "غ", "2": "أ",
+            "a": "ا", "b": "ب", "t": "ت", "j": "ج", "d": "د", "r": "ر",
+            "z": "ز", "s": "س", "f": "ف", "k": "ك", "l": "ل", "m": "م",
+            "n": "ن", "h": "ه", "w": "و", "y": "ي", "i": "ي", "e": "ي",
+            "o": "و", "u": "و", "p": "ب", "g": "ق", "q": "ق",
+        })
+        return out.translate(trans)
+
+    return re.sub(r"\b[a-zA-Z0-9]+\b", _conv_word, text)
+
+
+@app.post("/api/tts")
+def tts_endpoint(req: TtsRequest):
+    """Synthèse vocale serveur (gTTS) — garantit la lecture en Arabe, Français, Anglais et Arabizi (BF8)."""
+    from gtts import gTTS
+
+    text = req.text.strip()[:800]
+    if not text:
+        raise HTTPException(status_code=400, detail="Texte vide")
+
+    has_arabic = bool(re.search(r"[\u0600-\u06FF]", text))
+    has_arabizi = bool(re.search(r"\b[a-zA-Z]*[235789][a-zA-Z]+\b|\b[a-zA-Z]+[235789][a-zA-Z]*\b", text))
+    if not has_arabic and (has_arabizi or req.lang == "tn"):
+        text = _arabizi_to_arabic(text)
+        has_arabic = bool(re.search(r"[\u0600-\u06FF]", text))
+
+    tts_lang = "ar" if has_arabic or req.lang in ("ar", "tn") else ("en" if req.lang == "en" else "fr")
+
+    buf = io.BytesIO()
+    gTTS(text=text, lang=tts_lang).write_to_fp(buf)
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="audio/mpeg")
+
+
+@app.get("/api/ontology/resolve")
+def ontology_resolve(q: str = Query(..., min_length=2)):
+    """Résout un terme multilingue (FR/AR/EN/Derja) via l'ontologie OWL/RDF (BF16)."""
+    return ontology.query_ontology(q)
+
+
+@app.post("/api/ontology/sparql")
+def ontology_sparql(req: SparqlRequest):
+    """Exécute une requête SPARQL SELECT sur l'ontologie OWL/RDF AFI (BF16)."""
+    q = req.query.strip()
+    if not re.search(r"\bSELECT\b", q, re.IGNORECASE):
+        raise HTTPException(status_code=400, detail="Seules les requêtes SPARQL SELECT sont autorisées.")
+    try:
+        rows = ontology.run_sparql(q)
+        return {"count": len(rows), "results": rows}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Erreur SPARQL : {e}")
+
+
+@app.get("/api/ontology/export")
+def ontology_export(fmt: str = Query("ttl", pattern="^(ttl|owl)$")):
+    """Télécharge l'ontologie OWL/RDF au format Turtle (.ttl) ou RDF/XML (.owl)."""
+    ontology.get_graph()
+    path = ontology.ONTOLOGY_TTL if fmt == "ttl" else ontology.ONTOLOGY_OWL
+    media = "text/turtle" if fmt == "ttl" else "application/rdf+xml"
+    return FileResponse(str(path), media_type=media, filename=path.name)
+
+
+@app.get("/api/semantic/search")
+def semantic_search_endpoint(q: str = Query(..., min_length=2), limit: int = Query(5, ge=1, le=20)):
+    """Recherche sémantique par embeddings + ontologie (BF17)."""
+    return semantic_search.search(q, limit=limit)
+
+
+@app.post("/api/semantic/reindex")
+def semantic_reindex_endpoint(force: bool = False):
+    """Réindexe la base de connaissances et les sources web en vecteurs (BF17)."""
+    return semantic_search.index_all(force=force)
+
+
+@app.post("/api/learning/run")
+def learning_run_endpoint(limit: int = Query(5, ge=1, le=20)):
+    """Lance un cycle d'auto-apprentissage à partir des retours 👎 (BF18 + BF19)."""
+    return learning.run_learning_cycle(limit=limit)
+
+
+@app.post("/api/learning/propose")
+def learning_propose_endpoint(req: LearningProposeRequest):
+    """Soumet une connaissance candidate à l'auto-contrôle BF19 et la publie si conforme."""
+    return learning.propose_and_publish(
+        question=req.question,
+        answer=req.answer,
+        mots_cles=req.mots_cles or "",
+        lang=req.lang or "fr",
+        source_ref=req.source_ref or "",
+    )
+
+
+@app.get("/api/learning/journal")
+def learning_journal_endpoint(limit: int = Query(50, ge=1, le=200)):
+    """Consulte le journal d'auto-apprentissage (BF21)."""
+    return learning.get_journal(limit=limit)
+
+
+@app.delete("/api/learning/{journal_id}")
+def learning_rollback_endpoint(journal_id: int):
+    """Annule (rollback) une entrée publiée par l'auto-apprentissage (BF21)."""
+    res = learning.rollback_entry(journal_id)
+    if not res.get("ok"):
+        raise HTTPException(status_code=404, detail=res.get("error", "Introuvable"))
+    return res
+
+
+@app.get("/api/services")
+def list_afi_services():
+    """Liste les 8 Services officiels de l'AFI (BF22)."""
+    return {"count": len(services_afi.AFI_SERVICES), "services": services_afi.list_services()}
+
+
+@app.get("/api/services/{service_id}")
+def get_afi_service(service_id: str):
+    """Détails complets (conditions, pièces, frais, lieu de dépôt) d'un service AFI (BF22)."""
+    res = services_afi.get_service_details(service_id)
+    if not res.get("found"):
+        raise HTTPException(status_code=404, detail="Service AFI introuvable")
+    return res["service"]
+
+
+@app.post("/api/besoins")
+def register_besoin(req: BesoinRequest):
+    """Enregistre un besoin non couvert ou hors périmètre dans chatbot_besoins (BF24)."""
+    sid = req.session_id or str(uuid.uuid4())
+    return services_afi.register_unmet_need(
+        session_id=sid,
+        question=req.question,
+        lieux=req.lieux or "",
+        superficie=req.superficie or "",
+        secteurs=req.secteurs or "",
+        budget=req.budget or "",
+        lang=req.lang or "fr",
+    )
+
+
+@app.get("/api/besoins")
+def list_besoins(limit: int = Query(25, ge=1, le=100)):
+    """Consulte les besoins enregistrés dans chatbot_besoins (BF24)."""
+    conn = db.get_conn()
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT id, session_id, lieux, superficie, secteurs, budget, questions, langue, created_at FROM chatbot_besoins ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    ]
+    conn.close()
+    return {"count": len(rows), "besoins": rows}

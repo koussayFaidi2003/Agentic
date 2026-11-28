@@ -145,6 +145,14 @@
     .url-box summary { font-size: 0.78rem; font-weight: 600; color: var(--afi-navy); cursor: pointer; }
     .url-box input { margin-top: 6px; font-size: 0.78rem; padding: 5px 8px; }
     .url-box button { margin-top: 6px; width: 100%; padding: 6px; border-radius: 8px; border: none; background: var(--afi-cyan); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.78rem; }
+    .tts-karaoke {
+      display: none; margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+      background: #f0f9ff; border: 1px solid #bae6fd; font-size: 0.88rem; line-height: 1.7;
+    }
+    .tts-karaoke-title { font-size: 0.72rem; font-weight: 700; color: var(--afi-blue); margin-bottom: 4px; }
+    .tts-word { padding: 1px 2px; border-radius: 4px; transition: background 0.08s; }
+    .tts-word.spoken { color: #475569; }
+    .tts-word.active { background: #fde047; color: #0f172a; font-weight: 700; box-shadow: 0 0 0 2px #fde047; }
 
     .composer {
       padding: 14px 18px; background: #fff; border-top: 1px solid var(--border);
@@ -179,14 +187,10 @@
     <div class="lang-switch">
       <button class="lang-btn" id="ttsToggle" onclick="toggleTTS()" title="Activer/Couper la lecture vocale">🔇 Voix OFF</button>
       <select id="langSelect" onchange="setLang(this.value)" style="width:auto;background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);font-weight:600;">
-        <option value="fr" style="color:#000">🇫🇷 FR</option>
-        <option value="tn" style="color:#000">🇹🇳 TN (Tunisien)</option>
-        <option value="ar" style="color:#000">عربي (AR)</option>
-        <option value="en" style="color:#000">🇬🇧 EN</option>
-        <option value="dz" style="color:#000">🇩🇿 DZ</option>
-        <option value="ly" style="color:#000">🇱🇾 LY</option>
-        <option value="de" style="color:#000">🇩🇪 DE</option>
-        <option value="tr" style="color:#000">🇹🇷 TR</option>
+        <option value="fr" style="color:#000">🇫🇷 Français</option>
+        <option value="tn" style="color:#000">🇹🇳 Derja (Tunisien)</option>
+        <option value="ar" style="color:#000">عربي (Arabe)</option>
+        <option value="en" style="color:#000">🇬🇧 English</option>
       </select>
     </div>
   </header>
@@ -243,25 +247,20 @@
     localStorage.setItem('dalila_session', sessionId);
 
     const VOICE_MAP = {
-      fr: 'fr-FR', tn: 'ar-TN', ar: 'ar-SA', en: 'en-US',
-      dz: 'ar-DZ', ly: 'ar-LY', de: 'de-DE', tr: 'tr-TR'
+      fr: 'fr-FR', tn: 'ar-TN', ar: 'ar-SA', en: 'en-US'
     };
 
     const UI_TEXT = {
-      fr: { subtitle: "Votre conseillère pour l'investissement industriel en Tunisie", sidebarTitle: "Zones industrielles AFI", placeholder: "Décrivez votre projet industriel (8 langues supportées)...", send: "Envoyer" },
-      tn: { subtitle: "دليلة — مستشارتك للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "احكيلي على مشروعك (تونسي / عربي / Arabizi)...", send: "إرسال" },
+      fr: { subtitle: "Votre conseillère pour l'investissement industriel en Tunisie", sidebarTitle: "Zones industrielles AFI", placeholder: "Décrivez votre projet industriel (FR / AR / EN / Derja)...", send: "Envoyer" },
+      tn: { subtitle: "دليلة — مستشارتك للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "احكيلي على مشروعك (دارجة / عربي / Arabizi)...", send: "إرسال" },
       ar: { subtitle: "مستشارتك الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية للوكالة", placeholder: "صف مشروعك الصناعي (المساحة، الولاية، النشاط)...", send: "إرسال" },
-      en: { subtitle: "Your AI advisor for industrial investment in Tunisia", sidebarTitle: "AFI Industrial Zones", placeholder: "Describe your industrial project (area, region, activity)...", send: "Send" },
-      dz: { subtitle: "المستشارة الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "صف مشروعك الصناعي...", send: "إرسال" },
-      ly: { subtitle: "المستشارة الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "صف مشروعك الصناعي...", send: "إرسال" },
-      de: { subtitle: "Ihre KI-Beraterin für Industrieinvestitionen in Tunesien", sidebarTitle: "AFI-Industriezonen", placeholder: "Beschreiben Sie Ihr Industrieprojekt...", send: "Senden" },
-      tr: { subtitle: "Tunus'ta sanayi yatırımı için yapay zeka danışmanınız", sidebarTitle: "AFI Sanayi Bölgeleri", placeholder: "Sanayi projenizi açıklayın...", send: "Gönder" }
+      en: { subtitle: "Your AI advisor for industrial investment in Tunisia", sidebarTitle: "AFI Industrial Zones", placeholder: "Describe your industrial project (area, region, activity)...", send: "Send" }
     };
 
     function setLang(lang) {
       currentLang = lang;
       document.documentElement.lang = lang;
-      document.documentElement.dir = ['ar', 'dz', 'ly'].includes(lang) ? 'rtl' : 'ltr';
+      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
       const t = UI_TEXT[lang] || UI_TEXT.fr;
       document.getElementById('subtitle').textContent = t.subtitle;
       document.getElementById('sidebarTitle').textContent = t.sidebarTitle;
@@ -269,11 +268,25 @@
       document.getElementById('sendBtn').textContent = t.send;
     }
 
+    let fallbackTimer = null;
+    let currentAudio = null;
+
+    function stopSpeech() {
+      if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      document.querySelectorAll('.tts-karaoke').forEach(el => { el.style.display = 'none'; });
+    }
+
     function toggleTTS() {
       ttsEnabled = !ttsEnabled;
       const btn = document.getElementById('ttsToggle');
       btn.textContent = ttsEnabled ? '🔊 Voix ON' : '🔇 Voix OFF';
-      if (!ttsEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (!ttsEnabled) stopSpeech();
     }
 
     function pickBestVoice(targetLang) {
@@ -283,13 +296,13 @@
       const exact = voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase());
       if (exact) return { voice: exact, fallbackNotice: null };
 
-      // Pour les dialectes (tn, dz, ly), repli sur une voix arabe standard en le signalant (BF8)
-      if (['tn', 'dz', 'ly'].includes(currentLang)) {
+      // Pour le tunisien (tn), repli sur une voix arabe standard en le signalant (BF8)
+      if (currentLang === 'tn') {
         const arVoice = voices.find(v => v.lang.toLowerCase().startsWith('ar'));
         if (arVoice) {
           return {
             voice: arVoice,
-            fallbackNotice: `ℹ️ Pas de voix ${currentLang.toUpperCase()} native sur ce navigateur — lecture en arabe (${arVoice.lang}).`
+            fallbackNotice: `ℹ️ Pas de voix tunisienne native sur ce navigateur — lecture en arabe (${arVoice.lang}).`
           };
         }
       }
@@ -300,7 +313,7 @@
     }
 
     function cleanForSpeech(rawText) {
-      const isAr = ['ar', 'tn', 'dz', 'ly'].includes(currentLang) && /[\u0600-\u06FF]/.test(rawText);
+      const isAr = ['ar', 'tn'].includes(currentLang) && /[\u0600-\u06FF]/.test(rawText);
       return rawText
         .replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]+:([^\]]+)\]\]/g, '$1')
         .replace(/\[\[CHOIX:([^\]]+)\]\]/g, '')
@@ -313,21 +326,123 @@
         .slice(0, 700);
     }
 
-    function speakText(rawText, force = false, noticeEl = null) {
-      if ((!ttsEnabled && !force) || !window.speechSynthesis) return;
-      window.speechSynthesis.cancel();
+    function buildKaraokeWords(karaokeEl, text, isArabic = false) {
+      const words = [];
+      const re = /\S+/g;
+      let m;
+      const body = karaokeEl.querySelector('.tts-karaoke-body');
+      body.innerHTML = '';
+      karaokeEl.dir = isArabic ? 'rtl' : 'ltr';
+      while ((m = re.exec(text)) !== null) {
+        const span = document.createElement('span');
+        span.className = 'tts-word';
+        span.textContent = m[0];
+        span.dataset.start = m.index;
+        span.dataset.end = m.index + m[0].length;
+        body.appendChild(span);
+        body.appendChild(document.createTextNode(' '));
+        words.push(span);
+      }
+      karaokeEl.style.display = 'block';
+      return words;
+    }
 
-      const targetLang = VOICE_MAP[currentLang] || 'fr-FR';
+    function highlightWordAt(words, index) {
+      words.forEach((w, i) => {
+        w.classList.toggle('active', i === index);
+        w.classList.toggle('spoken', i < index);
+      });
+    }
+
+    async function speakWithServerTTS(spokenText, langCode, words) {
+      try {
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: spokenText, lang: langCode })
+        });
+        if (!res.ok) return false;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        currentAudio = new Audio(url);
+        currentAudio.ontimeupdate = () => {
+          if (!currentAudio || !currentAudio.duration || !words.length) return;
+          const ratio = currentAudio.currentTime / currentAudio.duration;
+          const idx = Math.min(words.length - 1, Math.floor(ratio * words.length));
+          highlightWordAt(words, idx);
+        };
+        currentAudio.onended = () => {
+          words.forEach(w => { w.classList.remove('active'); w.classList.add('spoken'); });
+          URL.revokeObjectURL(url);
+          currentAudio = null;
+        };
+        await currentAudio.play();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function speakText(rawText, force = false, noticeEl = null, karaokeEl = null) {
+      if (!ttsEnabled && !force) return;
+      stopSpeech();
+
+      const spokenText = cleanForSpeech(rawText);
+      if (!spokenText) return;
+
+      const hasArabic = /[\u0600-\u06FF]/.test(spokenText);
+      const effectiveLang = hasArabic ? 'ar' : currentLang;
+      const targetLang = hasArabic ? 'ar-SA' : (VOICE_MAP[currentLang] || 'fr-FR');
+      const words = karaokeEl ? buildKaraokeWords(karaokeEl, spokenText, hasArabic) : [];
+
       const { voice, fallbackNotice } = pickBestVoice(targetLang);
       if (noticeEl && fallbackNotice) {
         noticeEl.textContent = fallbackNotice;
         noticeEl.style.display = 'block';
       }
 
-      const utter = new SpeechSynthesisUtterance(cleanForSpeech(rawText));
+      // Si texte arabe sans voix arabe locale sur le navigateur (cas fréquent Windows), utiliser /api/tts !
+      const hasLocalArabicVoice = window.speechSynthesis && window.speechSynthesis.getVoices().some(v => v.lang.toLowerCase().startsWith('ar'));
+      if ((hasArabic && !hasLocalArabicVoice) || !window.speechSynthesis) {
+        if (noticeEl && hasArabic) {
+          noticeEl.textContent = '🔊 Lecture en arabe via synthèse vocale serveur.';
+          noticeEl.style.display = 'block';
+        }
+        const ok = await speakWithServerTTS(spokenText, effectiveLang, words);
+        if (ok) return;
+      }
+
+      if (!window.speechSynthesis) return;
+      let boundaryFired = false;
+      let fallbackIdx = 0;
+
+      const utter = new SpeechSynthesisUtterance(spokenText);
       utter.lang = voice ? voice.lang : targetLang;
       if (voice) utter.voice = voice;
       utter.rate = 1.0;
+
+      utter.onboundary = (e) => {
+        if (!words.length) return;
+        boundaryFired = true;
+        if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+        const idx = words.findIndex(w => e.charIndex >= Number(w.dataset.start) && e.charIndex <= Number(w.dataset.end));
+        if (idx !== -1) highlightWordAt(words, idx);
+      };
+
+      if (words.length) {
+        highlightWordAt(words, 0);
+        fallbackTimer = setInterval(() => {
+          if (boundaryFired) return;
+          fallbackIdx++;
+          if (fallbackIdx < words.length) highlightWordAt(words, fallbackIdx);
+        }, 380);
+      }
+
+      utter.onend = utter.onerror = () => {
+        if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+        words.forEach(w => { w.classList.remove('active'); w.classList.add('spoken'); });
+      };
+
       window.speechSynthesis.speak(utter);
     }
 
@@ -421,9 +536,10 @@
         : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">U</div>`;
       const html = role === 'bot' ? renderInteractiveTags(marked.parse(text)) : text.replace(/</g, '&lt;');
       const fbHtml = role === 'bot'
-        ? `<div class="feedback-row">
+        ? `<div class="tts-karaoke"><div class="tts-karaoke-title">🎙️ Lecture en cours :</div><div class="tts-karaoke-body"></div></div>
+           <div class="feedback-row">
              <button type="button" class="fb-btn" onclick="speakMessage(this)">🔊 Écouter</button>
-             <button type="button" class="fb-btn" onclick="window.speechSynthesis && window.speechSynthesis.cancel()">⏹️ Stop</button>
+             <button type="button" class="fb-btn" onclick="stopSpeech()">⏹️ Stop</button>
              <span style="margin-inline-start:auto;">Utile ?</span>
              <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, true, this)">👍 Oui</button>
              <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, false, this)">👎 Non</button>
@@ -441,7 +557,8 @@
       const msgDiv = btn.closest('.msg');
       const raw = msgDiv?.dataset.rawText || '';
       const noticeEl = msgDiv?.querySelector('.tts-notice');
-      speakText(raw, true, noticeEl);
+      const karaokeEl = msgDiv?.querySelector('.tts-karaoke');
+      speakText(raw, true, noticeEl, karaokeEl);
     }
 
     async function sendMessage(text) {
@@ -461,7 +578,7 @@
         const data = await res.json();
         const tools = data.tools_used && data.tools_used.length ? ` · outils: ${data.tools_used.join(', ')}` : '';
         const msgEl = appendMessage('bot', data.reply, `Moteur: ${data.mode}${tools}`, data.log_id);
-        speakText(data.reply, false, msgEl.querySelector('.tts-notice'));
+        speakText(data.reply, false, msgEl.querySelector('.tts-notice'), msgEl.querySelector('.tts-karaoke'));
       } catch (e) {
         appendMessage('bot', "Erreur de connexion au serveur Dalila.");
       } finally {

@@ -238,6 +238,15 @@ def search_lots(
 
 
 def search_knowledge(query: str, limit: int = 5) -> dict:
+    # BF17 : Recherche sémantique par embeddings reliée à l'ontologie OWL/RDF
+    try:
+        import semantic_search
+        sem = semantic_search.search(query, limit=limit)
+        if sem.get("connaissances") or sem.get("sources"):
+            return sem
+    except Exception:
+        pass
+
     conn = get_conn()
     cur = conn.cursor()
     words = [w.strip() for w in query.lower().split() if len(w.strip()) >= 3][:6]
@@ -345,6 +354,11 @@ def add_source_url(url: str, titre: str, contenu: str) -> dict:
             (next_id, url, titre, contenu),
         )
         conn.commit()
+        try:
+            import semantic_search
+            semantic_search.index_all(force=False)
+        except Exception:
+            pass
         return {"id": next_id, "url": url, "titre": titre, "chars": len(contenu)}
     finally:
         conn.close()

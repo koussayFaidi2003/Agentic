@@ -8,11 +8,14 @@ Supporte :
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Optional
 from dotenv import load_dotenv
 
 import database as db
+import ontology
+import services_afi
 
 load_dotenv(Path(__file__).parent / ".env", override=True)
 
@@ -20,6 +23,8 @@ PDF_DIR = Path(r"C:\Users\21692\Pictures\agenticAI\Dalila use case 1\cahier_char
 
 # Mémoire conversationnelle simple en RAM par session_id
 SESSIONS: dict[str, list[dict]] = {}
+# Cooldown temporaire (en secondes) pour les modèles ayant atteint leur quota (429)
+MODEL_COOLDOWNS: dict[str, float] = {}
 
 SYSTEM_PROMPT = """Tu es **Dalila**, l'assistante IA officielle de l'**Agence Foncière Industrielle (AFI)** en Tunisie.
 Tu accompagnes les investisseurs de la recherche d'un lot industriel jusqu'au dépôt de leur demande d'affectation.
@@ -31,9 +36,12 @@ TES 3 PILIERS :
 
 RÈGLES STRICTES (NON-NÉGOCIABLES) :
 - **Périmètre métier** : Tu réponds UNIQUEMENT aux questions liées à l'investissement industriel, aux terrains/zones AFI, aux incitations et aux procédures en Tunisie. Si on te pose une question hors sujet (ex: résoudre `2x + 5 = 15`, météo, cuisine, code), refuse poliment et rappelle ton rôle d'assistante AFI.
-- **8 Langues & Règle Arabizi (BF1–BF3)** : Tu comprends et réponds dans les **8 langues** du cahier des charges :
-  - Tunisien (`tn` : arabe tunisien ou arabizi, langue prioritaire — distingue-le de l'algérien `dz` et du libyen `ly`), Français (`fr`), Anglais (`en`), Arabe standard (`ar`), Algérien (`dz`), Libyen (`ly`), Allemand (`de`), Turc (`tr`).
-  - **Règle BF3** : Réponds toujours dans la même langue ET la même écriture que le visiteur. Si le visiteur écrit en **arabizi** (ex: `n7eb terrain f Sfax`, `3andi projet`), réponds en **arabizi compréhensible** (tout en gardant les balises `[[ZONE:...]]`, `[[LOT:...]]`, `[[CHOIX:...]]` intactes).
+- **4 Langues uniquement (FR, AR, EN, Derja TN)** : Tu comprends et réponds dans les **4 langues** suivantes :
+  - **Français** (`fr`)
+  - **Arabe standard** (`ar`)
+  - **Anglais** (`en`)
+  - **Tunisien / Derja** (`tn` : arabe tunisien ou arabizi, langue prioritaire)
+  - Réponds toujours dans la même langue ET la même écriture que le visiteur. Si le visiteur écrit en **arabizi** (ex: `n7eb terrain f Sfax`, `3andi projet`), réponds en **arabizi compréhensible** (tout en gardant les balises `[[ZONE:...]]`, `[[LOT:...]]`, `[[CHOIX:...]]` intactes).
   - Les noms officiels des zones AFI restent toujours tels quels (ou en arabe si la question est en écriture arabe).
 - **Fiabilité & Zéro Invention (CRITIQUE)** :
   - Appelle TOUJOURS `search_zones` / `search_lots` avant de citer un prix ou un lot, `get_zone_details` avant de citer des commodités (routes, port, gaz, fibre) ou secteurs voisins, et `search_knowledge` avant de donner un contact AFI (`téléphone`, `email`, `adresse`), une procédure ou une subvention.
@@ -145,20 +153,51 @@ def tool_search_knowledge(query: str) -> str:
     return json.dumps(res, ensure_ascii=False)
 
 
+def tool_query_ontology(query: str, concept_filter: Optional[str] = None) -> str:
+    """Interroge l'ontologie OWL/RDF AFI (résolution de synonymes FR/AR/EN/Derja et relations sémantiques)."""
+    res = ontology.query_ontology(query, concept_filter=concept_filter)
+    return json.dumps(res, ensure_ascii=False)
+
+
+def tool_get_afi_service(query: str) -> str:
+    """Retourne les conditions, pièces, frais, lieu de dépôt et délais d'un des 8 Services AFI (BF22-BF23)."""
+    res = services_afi.get_service_details(query)
+    return json.dumps(res, ensure_ascii=False)
+
+
+def tool_register_unmet_need(
+    question: str,
+    lieux: Optional[str] = "",
+    superficie: Optional[str] = "",
+    secteurs: Optional[str] = "",
+    budget: Optional[str] = "",
+) -> str:
+    """Enregistre un besoin spécifique non couvert dans chatbot_besoins pour suivi AFI (BF24)."""
+    res = services_afi.register_unmet_need(
+        session_id="agent_tool",
+        question=question,
+        lieux=lieux or "",
+        superficie=superficie or "",
+        secteurs=secteurs or "",
+        budget=budget or "",
+    )
+    return json.dumps(res, ensure_ascii=False)
+
+
 TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
             "name": "search_zones",
-            "description": "Recherche des zones industrielles AFI par gouvernorat, superficie minimale, prix max, développement régional ou nom.",
+            "description": "Recherche des zones industrielles AFI par gouvernorat, superficie minimale, prix max, développement régional ou nom. N'inclure que les paramètres pertinents.",
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "gouv": {"type": "string", "description": "Nom du gouvernorat tunisien (ex: Sfax, Sousse, Bizerte, Ben Arous)"},
-                    "min_sup": {"type": "integer", "description": "Superficie minimale souhaitée en m²"},
-                    "max_prix": {"type": "number", "description": "Prix maximum par m² en DT"},
-                    "dev_reg": {"type": "boolean", "description": "True pour zones de développement régional uniquement"},
-                    "query": {"type": "string", "description": "Mot-clé sur le nom de la zone"},
+                    "gouv": {"type": ["string", "null"], "description": "Nom du gouvernorat tunisien (ex: Sfax, Sousse, Bizerte, Ben Arous)"},
+                    "min_sup": {"type": ["integer", "null"], "description": "Superficie minimale souhaitée en m²"},
+                    "max_prix": {"type": ["number", "null"], "description": "Prix maximum par m² en DT"},
+                    "dev_reg": {"type": ["boolean", "null"], "description": "True pour zones de développement régional uniquement"},
+                    "query": {"type": ["string", "null"], "description": "Mot-clé sur le nom de la zone"},
                 },
             },
         },
@@ -185,10 +224,10 @@ TOOLS_SCHEMA = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "gouv": {"type": "string"},
-                    "zone_id": {"type": "string"},
-                    "min_sup": {"type": "integer"},
-                    "max_sup": {"type": "integer"},
+                    "gouv": {"type": ["string", "null"]},
+                    "zone_id": {"type": ["string", "null"]},
+                    "min_sup": {"type": ["integer", "null"]},
+                    "max_sup": {"type": ["integer", "null"]},
                 },
             },
         },
@@ -207,6 +246,53 @@ TOOLS_SCHEMA = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "query_ontology",
+            "description": "Résout les concepts métier AFI et synonymes multilingues (FR, AR, EN, Derja/Arabizi comme '9at3a', 'min7a', 'plot', 'أرض') via l'ontologie OWL/RDF.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Terme ou question à résoudre sémantiquement"},
+                    "concept_filter": {"type": ["string", "null"], "description": "Filtre optionnel sur la famille de concept (Lieu, Lot, SecteurActivite, Commodite, Demarche, Incitation, Organisme, Projet, ServiceAFI)"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_afi_service",
+            "description": "Obtient la fiche officielle d'un des 8 Services AFI (acquisition, enchères, situation foncière, inscription hypothèque, mainlevée, acte de précision, cahier des charges, accompagnement) : conditions, pièces, frais, lieu de dépôt, délais.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Nom ou mot-clé du service AFI (ex: mainlevée, enchères, hypothèque, acte de précision)"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "register_unmet_need",
+            "description": "Enregistre dans chatbot_besoins un besoin investisseur non couvert par l'offre actuelle ou nécessitant un suivi conseiller AFI (BF24).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "Résumé du besoin exprimé"},
+                    "lieux": {"type": ["string", "null"], "description": "Gouvernorat ou zone souhaitée"},
+                    "superficie": {"type": ["string", "null"], "description": "Superficie demandée"},
+                    "secteurs": {"type": ["string", "null"], "description": "Secteur d'activité"},
+                    "budget": {"type": ["string", "null"], "description": "Budget estimé"},
+                },
+                "required": ["question"],
+            },
+        },
+    },
 ]
 
 TOOL_DISPATCH = {
@@ -214,6 +300,9 @@ TOOL_DISPATCH = {
     "get_zone_details": tool_get_zone_details,
     "search_lots": tool_search_lots,
     "search_knowledge": tool_search_knowledge,
+    "query_ontology": tool_query_ontology,
+    "get_afi_service": tool_get_afi_service,
+    "register_unmet_need": tool_register_unmet_need,
 }
 
 
@@ -331,8 +420,8 @@ def _degraded_mode_reply(message: str, lang: str = "fr") -> str:
 def chat_with_dalila(message: str, session_id: str, lang: str = "fr") -> dict:
     history = SESSIONS.setdefault(session_id, [])
     history.append({"role": "user", "content": message})
-    # Garder les 12 derniers messages
-    recent = history[-12:]
+    # Garder les 8 derniers messages pour économiser les tokens Groq
+    recent = history[-8:]
 
     load_dotenv(Path(__file__).parent / ".env", override=True)
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
@@ -346,7 +435,10 @@ def chat_with_dalila(message: str, session_id: str, lang: str = "fr") -> dict:
         from groq import Groq
 
         client = Groq(api_key=groq_key)
+        now = time.time()
         for model_id in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]:
+            if MODEL_COOLDOWNS.get(model_id, 0) > now:
+                continue
             try:
                 messages = [{"role": "system", "content": SYSTEM_PROMPT}] + recent
                 local_tools: list[str] = []
@@ -377,7 +469,7 @@ def chat_with_dalila(message: str, session_id: str, lang: str = "fr") -> dict:
                         for tc in msg.tool_calls:
                             fn_name = tc.function.name
                             local_tools.append(fn_name)
-                            args = json.loads(tc.function.arguments or "{}")
+                            args = {k: v for k, v in json.loads(tc.function.arguments or "{}").items() if v is not None}
                             fn = TOOL_DISPATCH.get(fn_name)
                             result = fn(**args) if fn else "{}"
                             messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
@@ -389,7 +481,11 @@ def chat_with_dalila(message: str, session_id: str, lang: str = "fr") -> dict:
                 if reply is not None:
                     break
             except Exception as e:
-                print(f"[Dalila Groq Error - {model_id}] {type(e).__name__}: {e}")
+                if "429" in str(e) or "rate_limit" in str(e).lower():
+                    MODEL_COOLDOWNS[model_id] = time.time() + 600
+                    print(f"[Dalila Groq] {model_id} quota atteint -> bascule automatique pour 10 min.")
+                else:
+                    print(f"[Dalila Groq Error - {model_id}] {type(e).__name__}: {e}")
                 reply = None
 
     if reply is None and gemini_key:
