@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dalila — Assistante IA Investisseurs AFI</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --afi-navy: #0c2340;
+      --afi-blue: #154c8a;
+      --afi-cyan: #00a8cc;
+      --afi-bg: #f4f7fb;
+      --card: #ffffff;
+      --border: #e1e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--afi-bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: linear-gradient(135deg, var(--afi-navy), var(--afi-blue));
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img {
+      width: 44px; height: 44px; border-radius: 50%;
+      object-fit: cover; border: 2px solid var(--afi-cyan); background: #fff;
+    }
+    .brand h1 { font-size: 1.1rem; font-weight: 700; }
+    .brand p { font-size: 0.78rem; opacity: 0.85; }
+    .lang-switch { display: flex; gap: 6px; align-items: center; }
+    .lang-btn {
+      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+      padding: 5px 11px; border-radius: 16px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .lang-btn.active { background: var(--afi-cyan); border-color: var(--afi-cyan); }
+
+    .layout {
+      flex: 1; display: grid; grid-template-columns: 310px 1fr; overflow: hidden;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+    }
+    aside {
+      background: var(--card); border-inline-end: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sidebar-head {
+      padding: 14px; border-bottom: 1px solid var(--border);
+    }
+    .sidebar-head h2 { font-size: 0.92rem; color: var(--afi-navy); margin-bottom: 8px; }
+    .filter-row { display: flex; gap: 6px; }
+    select, input[type="text"] {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 0.84rem; outline: none;
+    }
+    .zones-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .zone-card {
+      padding: 10px; border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; transition: 0.15s; background: #fafcff;
+    }
+    .zone-card:hover { border-color: var(--afi-cyan); background: #eef8fc; }
+    .zone-card .title { font-weight: 600; font-size: 0.88rem; color: var(--afi-navy); }
+    .zone-card .meta { font-size: 0.77rem; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px;
+      background: #dcfce7; color: #166534; font-weight: 600; margin-top: 4px;
+    }
+
+    main { display: flex; flex-direction: column; overflow: hidden; }
+    .quick-prompts {
+      padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--border);
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .chip {
+      font-size: 0.78rem; padding: 6px 12px; border-radius: 16px;
+      background: #eef4fb; color: var(--afi-blue); border: 1px solid #d0e1f5;
+      cursor: pointer; transition: 0.15s;
+    }
+    .chip:hover { background: var(--afi-blue); color: #fff; }
+
+    .messages {
+      flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .msg { display: flex; gap: 10px; max-width: 82%; }
+    .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+    .msg.bot { align-self: flex-start; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      object-fit: cover; border: 1px solid var(--border);
+    }
+    .bubble {
+      padding: 12px 15px; border-radius: 14px; font-size: 0.92rem; line-height: 1.5;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .msg.user .bubble { background: var(--afi-blue); color: #fff; border-bottom-inline-end-radius: 4px; }
+    .msg.bot .bubble { background: #fff; border: 1px solid var(--border); border-bottom-inline-start-radius: 4px; }
+    .bubble ul, .bubble ol { padding-inline-start: 20px; margin: 6px 0; }
+    .bubble table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.82rem; }
+    .bubble th, .bubble td { border: 1px solid var(--border); padding: 5px 8px; text-align: start; }
+    .bubble th { background: #f1f5f9; }
+    .mode-tag { font-size: 0.7rem; color: var(--muted); margin-top: 6px; }
+    .tag-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; margin: 2px 3px; border-radius: 14px;
+      font-size: 0.82rem; font-weight: 600; cursor: pointer; border: 1px solid transparent;
+      text-decoration: none; vertical-align: middle; transition: 0.15s;
+    }
+    .tag-zone { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+    .tag-zone:hover { background: #0284c7; color: #fff; }
+    .tag-lot { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .tag-lot:hover { background: #16a34a; color: #fff; }
+    .tag-pdf { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+    .tag-pdf:hover { background: #d97706; color: #fff; }
+    .tag-choix {
+      background: #fff; color: var(--afi-blue); border: 1px solid var(--afi-blue);
+      padding: 5px 12px; margin-top: 6px;
+    }
+    .tag-choix:hover { background: var(--afi-blue); color: #fff; }
+    .feedback-row {
+      display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 6px;
+      border-top: 1px dashed var(--border); font-size: 0.76rem; color: var(--muted);
+    }
+    .fb-btn {
+      border: 1px solid var(--border); background: #f8fafc; border-radius: 12px;
+      padding: 2px 8px; cursor: pointer; font-size: 0.75rem;
+    }
+    .fb-btn:hover { background: #e2e8f0; }
+    .fb-btn.selected { background: #dbeafe; border-color: var(--afi-blue); font-weight: 600; }
+    .url-box { padding: 10px 14px; border-top: 1px solid var(--border); background: #f8fafc; }
+    .url-box summary { font-size: 0.78rem; font-weight: 600; color: var(--afi-navy); cursor: pointer; }
+    .url-box input { margin-top: 6px; font-size: 0.78rem; padding: 5px 8px; }
+    .url-box button { margin-top: 6px; width: 100%; padding: 6px; border-radius: 8px; border: none; background: var(--afi-cyan); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.78rem; }
+
+    .composer {
+      padding: 14px 18px; background: #fff; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; align-items: center;
+    }
+    .composer input {
+      flex: 1; padding: 11px 14px; border: 1px solid var(--border);
+      border-radius: 24px; font-size: 0.94rem;
+    }
+    .btn-icon {
+      width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border);
+      background: #f8fafc; cursor: pointer; font-size: 1.1rem; display: grid; place-items: center;
+    }
+    .btn-icon.recording { background: #fee2e2; border-color: #ef4444; animation: pulse 1s infinite; }
+    .btn-send {
+      padding: 10px 20px; border-radius: 24px; border: none;
+      background: var(--afi-blue); color: #fff; font-weight: 600; cursor: pointer;
+    }
+    .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.08);} }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="/static/dalila.png" alt="Dalila AFI" />
+      <div>
+        <h1>Dalila — Assistante IA AFI</h1>
+        <p id="subtitle">Votre conseillère pour l'investissement industriel en Tunisie</p>
+      </div>
+    </div>
+    <div class="lang-switch">
+      <button class="lang-btn" id="ttsToggle" onclick="toggleTTS()" title="Activer/Couper la lecture vocale">🔇 Voix OFF</button>
+      <select id="langSelect" onchange="setLang(this.value)" style="width:auto;background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);font-weight:600;">
+        <option value="fr" style="color:#000">🇫🇷 FR</option>
+        <option value="tn" style="color:#000">🇹🇳 TN (Tunisien)</option>
+        <option value="ar" style="color:#000">عربي (AR)</option>
+        <option value="en" style="color:#000">🇬🇧 EN</option>
+        <option value="dz" style="color:#000">🇩🇿 DZ</option>
+        <option value="ly" style="color:#000">🇱🇾 LY</option>
+        <option value="de" style="color:#000">🇩🇪 DE</option>
+        <option value="tr" style="color:#000">🇹🇷 TR</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="sidebar-head">
+        <h2 id="sidebarTitle">Zones industrielles AFI</h2>
+        <div class="filter-row">
+          <select id="gouvFilter" onchange="loadZones()">
+            <option value="">Tous les gouvernorats</option>
+          </select>
+        </div>
+      </div>
+      <div class="zones-list" id="zonesList"></div>
+      <details class="url-box">
+        <summary>🔗 Ajouter une URL source (BF14)</summary>
+        <input type="text" id="sourceUrlInput" placeholder="https://..." />
+        <button type="button" onclick="addSourceUrl()">Indexer l'URL</button>
+        <div id="urlStatus" style="font-size:0.72rem;margin-top:4px;color:var(--muted);"></div>
+      </details>
+    </aside>
+
+    <main>
+      <div class="quick-prompts">
+        <button class="chip" onclick="sendQuick('Je veux créer une unité de transformation d\'huile d\'olive. J\'ai besoin d\'environ 3 000 m² près de Sfax.')">🫒 Huile d'olive Sfax (3000 m²)</button>
+        <button class="chip" onclick="sendQuick('Which region gives me the best incentives?')">🌍 Best incentives (EN)</button>
+        <button class="chip" onclick="sendQuick('ما هي الوثائق المطلوبة لتقديم الطلب؟')">📄 الوثائق المطلوبة (AR)</button>
+        <button class="chip" onclick="sendQuick('Nheb terrain sghir fi Bizerte budget 100000dt')">💬 Tunisien / Arabizi</button>
+      </div>
+
+      <div class="messages" id="messages">
+        <div class="msg bot">
+          <img class="avatar" src="/static/dalila.png" alt="Dalila" />
+          <div class="bubble">
+            Bonjour ! Je suis <strong>Dalila</strong>, votre assistante IA à l'Agence Foncière Industrielle (AFI).<br>
+            Décrivez-moi votre projet (secteur, superficie en m², région souhaitée) et je vous aiderai à trouver le lot idéal, estimer les aides de l'État et préparer votre dossier.
+          </div>
+        </div>
+      </div>
+
+      <form class="composer" onsubmit="handleSubmit(event)">
+        <button type="button" class="btn-icon" id="micBtn" onclick="toggleVoice()" title="Reconnaissance vocale">🎤</button>
+        <input type="text" id="chatInput" placeholder="Décrivez votre projet industriel (FR / AR / EN / Tunisien)..." autocomplete="off" />
+        <button type="submit" class="btn-send" id="sendBtn">Envoyer</button>
+      </form>
+    </main>
+  </div>
+
+  <script>
+    let currentLang = 'fr';
+    let ttsEnabled = false;
+    let sessionId = localStorage.getItem('dalila_session') || crypto.randomUUID();
+    localStorage.setItem('dalila_session', sessionId);
+
+    const VOICE_MAP = {
+      fr: 'fr-FR', tn: 'ar-TN', ar: 'ar-SA', en: 'en-US',
+      dz: 'ar-DZ', ly: 'ar-LY', de: 'de-DE', tr: 'tr-TR'
+    };
+
+    const UI_TEXT = {
+      fr: { subtitle: "Votre conseillère pour l'investissement industriel en Tunisie", sidebarTitle: "Zones industrielles AFI", placeholder: "Décrivez votre projet industriel (8 langues supportées)...", send: "Envoyer" },
+      tn: { subtitle: "دليلة — مستشارتك للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "احكيلي على مشروعك (تونسي / عربي / Arabizi)...", send: "إرسال" },
+      ar: { subtitle: "مستشارتك الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية للوكالة", placeholder: "صف مشروعك الصناعي (المساحة، الولاية، النشاط)...", send: "إرسال" },
+      en: { subtitle: "Your AI advisor for industrial investment in Tunisia", sidebarTitle: "AFI Industrial Zones", placeholder: "Describe your industrial project (area, region, activity)...", send: "Send" },
+      dz: { subtitle: "المستشارة الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "صف مشروعك الصناعي...", send: "إرسال" },
+      ly: { subtitle: "المستشارة الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "صف مشروعك الصناعي...", send: "إرسال" },
+      de: { subtitle: "Ihre KI-Beraterin für Industrieinvestitionen in Tunesien", sidebarTitle: "AFI-Industriezonen", placeholder: "Beschreiben Sie Ihr Industrieprojekt...", send: "Senden" },
+      tr: { subtitle: "Tunus'ta sanayi yatırımı için yapay zeka danışmanınız", sidebarTitle: "AFI Sanayi Bölgeleri", placeholder: "Sanayi projenizi açıklayın...", send: "Gönder" }
+    };
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = ['ar', 'dz', 'ly'].includes(lang) ? 'rtl' : 'ltr';
+      const t = UI_TEXT[lang] || UI_TEXT.fr;
+      document.getElementById('subtitle').textContent = t.subtitle;
+      document.getElementById('sidebarTitle').textContent = t.sidebarTitle;
+      document.getElementById('chatInput').placeholder = t.placeholder;
+      document.getElementById('sendBtn').textContent = t.send;
+    }
+
+    function toggleTTS() {
+      ttsEnabled = !ttsEnabled;
+      const btn = document.getElementById('ttsToggle');
+      btn.textContent = ttsEnabled ? '🔊 Voix ON' : '🔇 Voix OFF';
+      if (!ttsEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function pickBestVoice(targetLang) {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      if (!voices.length) return { voice: null, fallbackNotice: null };
+
+      const exact = voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase());
+      if (exact) return { voice: exact, fallbackNotice: null };
+
+      // Pour les dialectes (tn, dz, ly), repli sur une voix arabe standard en le signalant (BF8)
+      if (['tn', 'dz', 'ly'].includes(currentLang)) {
+        const arVoice = voices.find(v => v.lang.toLowerCase().startsWith('ar'));
+        if (arVoice) {
+          return {
+            voice: arVoice,
+            fallbackNotice: `ℹ️ Pas de voix ${currentLang.toUpperCase()} native sur ce navigateur — lecture en arabe (${arVoice.lang}).`
+          };
+        }
+      }
+
+      const prefix = targetLang.split('-')[0].toLowerCase();
+      const partial = voices.find(v => v.lang.toLowerCase().startsWith(prefix));
+      return { voice: partial || null, fallbackNotice: null };
+    }
+
+    function cleanForSpeech(rawText) {
+      const isAr = ['ar', 'tn', 'dz', 'ly'].includes(currentLang) && /[\u0600-\u06FF]/.test(rawText);
+      return rawText
+        .replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]+:([^\]]+)\]\]/g, '$1')
+        .replace(/\[\[CHOIX:([^\]]+)\]\]/g, '')
+        .replace(/DT\s*\/\s*m²/gi, isAr ? ' دينار للمتر المربع ' : ' dinars par mètre carré ')
+        .replace(/\bm²\b/gi, isAr ? ' متر مربع ' : ' mètres carrés ')
+        .replace(/≤/g, isAr ? ' حتى ' : ' jusqu\'à ')
+        .replace(/[#*_`>|•—]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 700);
+    }
+
+    function speakText(rawText, force = false, noticeEl = null) {
+      if ((!ttsEnabled && !force) || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+
+      const targetLang = VOICE_MAP[currentLang] || 'fr-FR';
+      const { voice, fallbackNotice } = pickBestVoice(targetLang);
+      if (noticeEl && fallbackNotice) {
+        noticeEl.textContent = fallbackNotice;
+        noticeEl.style.display = 'block';
+      }
+
+      const utter = new SpeechSynthesisUtterance(cleanForSpeech(rawText));
+      utter.lang = voice ? voice.lang : targetLang;
+      if (voice) utter.voice = voice;
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function sendFeedback(logId, useful, btn) {
+      const parent = btn.parentElement;
+      parent.querySelectorAll('.fb-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ log_id: logId, session_id: sessionId, useful })
+      });
+    }
+
+    async function addSourceUrl() {
+      const url = document.getElementById('sourceUrlInput').value.trim();
+      const status = document.getElementById('urlStatus');
+      if (!url) return;
+      status.textContent = 'Lecture en cours...';
+      try {
+        const res = await fetch('/api/sources/url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        status.textContent = res.ok ? `✅ Ajouté (${data.chars} car.)` : `❌ ${data.detail}`;
+      } catch (e) {
+        status.textContent = '❌ Erreur réseau';
+      }
+    }
+
+    async function loadGovernorates() {
+      const res = await fetch('/api/governorates');
+      const data = await res.json();
+      const sel = document.getElementById('gouvFilter');
+      data.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g.fr;
+        opt.textContent = `${g.fr} — ${g.ar}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function loadZones() {
+      const gouv = document.getElementById('gouvFilter').value;
+      const url = `/api/zones?available_only=true&limit=25${gouv ? '&gouv=' + encodeURIComponent(gouv) : ''}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const list = document.getElementById('zonesList');
+      list.innerHTML = '';
+      data.zones.forEach(z => {
+        const div = document.createElement('div');
+        div.className = 'zone-card';
+        div.onclick = () => sendQuick(`Donne-moi les détails de la zone ${z.zone_libelle_francais} (code ${z.code_zone})`);
+        div.innerHTML = `
+          <div class="title">${z.zone_libelle_francais || z.zone_libelle_arabe}</div>
+          <div class="meta">
+            <span>${z.gouvernorat_fr}</span>
+            <span><strong>${z.lots_disponibles}</strong> lots · ${z.prixunitaire ? z.prixunitaire + ' DT/m²' : 'N/C'}</span>
+          </div>
+          ${z.is_dev_reg ? '<span class="badge">Dév. Régional (Aides APII)</span>' : ''}
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function renderInteractiveTags(html) {
+      const esc = (s) => s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      return html
+        .replace(/\[\[ZONE:([^:\]]+):([^\]]+)\]\]/g, (_, id, name) =>
+          `<button type="button" class="tag-btn tag-zone" onclick="sendQuick('Donne-moi les détails de la zone ${esc(name)} (code ${esc(id)})')">📍 ${name}</button>`
+        )
+        .replace(/\[\[LOT:([^:\]]+):([^\]]+)\]\]/g, (_, id, name) =>
+          `<button type="button" class="tag-btn tag-lot" onclick="sendQuick('Quelles sont les démarches pour le ${esc(name)} (ID ${esc(id)}) ?')">📦 ${name}</button>`
+        )
+        .replace(/\[\[PDF:([^:\]]+):([^\]]+)\]\]/g, (_, url, label) =>
+          `<a class="tag-btn tag-pdf" href="${url}" target="_blank" rel="noopener">📄 ${label}</a>`
+        )
+        .replace(/\[\[CHOIX:([^\]]+)\]\]/g, (_, text) =>
+          `<button type="button" class="tag-btn tag-choix" onclick="sendQuick('${esc(text)}')">👉 ${text}</button>`
+        );
+    }
+
+    function appendMessage(role, text, meta = '', logId = null) {
+      const wrap = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      const avatar = role === 'bot'
+        ? `<img class="avatar" src="/static/dalila.png" alt="Dalila" />`
+        : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">U</div>`;
+      const html = role === 'bot' ? renderInteractiveTags(marked.parse(text)) : text.replace(/</g, '&lt;');
+      const fbHtml = role === 'bot'
+        ? `<div class="feedback-row">
+             <button type="button" class="fb-btn" onclick="speakMessage(this)">🔊 Écouter</button>
+             <button type="button" class="fb-btn" onclick="window.speechSynthesis && window.speechSynthesis.cancel()">⏹️ Stop</button>
+             <span style="margin-inline-start:auto;">Utile ?</span>
+             <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, true, this)">👍 Oui</button>
+             <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, false, this)">👎 Non</button>
+           </div>
+           <div class="tts-notice" style="display:none;font-size:0.72rem;color:#b45309;margin-top:4px;"></div>`
+        : '';
+      div.innerHTML = `${avatar}<div class="bubble">${html}${meta ? `<div class="mode-tag">${meta}</div>` : ''}${fbHtml}</div>`;
+      if (role === 'bot') div.dataset.rawText = text;
+      wrap.appendChild(div);
+      wrap.scrollTop = wrap.scrollHeight;
+      return div;
+    }
+
+    function speakMessage(btn) {
+      const msgDiv = btn.closest('.msg');
+      const raw = msgDiv?.dataset.rawText || '';
+      const noticeEl = msgDiv?.querySelector('.tts-notice');
+      speakText(raw, true, noticeEl);
+    }
+
+    async function sendMessage(text) {
+      if (!text.trim()) return;
+      appendMessage('user', text);
+      const input = document.getElementById('chatInput');
+      const btn = document.getElementById('sendBtn');
+      input.value = '';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, session_id: sessionId, lang: currentLang })
+        });
+        const data = await res.json();
+        const tools = data.tools_used && data.tools_used.length ? ` · outils: ${data.tools_used.join(', ')}` : '';
+        const msgEl = appendMessage('bot', data.reply, `Moteur: ${data.mode}${tools}`, data.log_id);
+        speakText(data.reply, false, msgEl.querySelector('.tts-notice'));
+      } catch (e) {
+        appendMessage('bot', "Erreur de connexion au serveur Dalila.");
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+    }
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      sendMessage(document.getElementById('chatInput').value);
+    }
+
+    function sendQuick(text) {
+      sendMessage(text);
+    }
+
+    // Reconnaissance vocale Web Speech API
+    let recognition = null;
+    function toggleVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert("La reconnaissance vocale n'est pas supportée par ce navigateur (utilisez Chrome ou Edge).");
+        return;
+      }
+      const btn = document.getElementById('micBtn');
+      if (recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = currentLang === 'ar' ? 'ar-TN' : currentLang === 'en' ? 'en-US' : 'fr-FR';
+      recognition.interimResults = false;
+      btn.classList.add('recording');
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('chatInput').value = transcript;
+      };
+      recognition.onend = () => {
+        btn.classList.remove('recording');
+        recognition = null;
+      };
+      recognition.start();
+    }
+
+    loadGovernorates();
+    loadZones();
+  </script>
+</body>
+</html>
