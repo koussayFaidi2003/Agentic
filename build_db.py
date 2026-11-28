@@ -1,7 +1,8 @@
 """
 build_db.py — Construit tout l'environnement de données de Dalila en une commande.
 
-    python build_db.py            # base SQLite + ontologie + index sémantique + config des sources
+    python build_db.py            # construit ce qui manque (base, ontologie, index, sources), garde l'existant
+    python build_db.py --rebuild  # repart de zéro (efface afi.db et l'index sémantique)
     python build_db.py --no-embed # sans embeddings denses Gemini (index lexical + ontologie seulement)
 
 Prérequis : data/afi.sql (export MariaDB de l'AFI) ; data/cahier_charges/*.pdf (facultatif).
@@ -15,13 +16,31 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 
 
+def _db_ready(path: Path) -> bool:
+    if not path.exists():
+        return False
+    import sqlite3
+    try:
+        conn = sqlite3.connect(str(path))
+        n = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("zones", "lots", "chatbot_connaissances")}
+        conn.close()
+        return all(n.values())
+    except Exception:
+        return False
+
+
 def main() -> None:
     sql = ROOT / "data" / "afi.sql"
     if not sql.exists():
         sys.exit(f"Fichier manquant : {sql} (copier l'export afi.sql de l'AFI dans data/)")
-    print("1/5 Conversion MariaDB -> SQLite…")
-    for script in ("convert_sql_to_sqlite_v3.py", "finalize_db.py", "fix_lots.py"):
-        runpy.run_path(str(ROOT / script), run_name="__main__")
+    rebuild = "--rebuild" in sys.argv
+    db_file = ROOT / "afi.db"
+    if rebuild or not _db_ready(db_file):
+        print("1/5 Conversion MariaDB -> SQLite…")
+        for script in ("convert_sql_to_sqlite_v3.py", "finalize_db.py", "fix_lots.py"):
+            runpy.run_path(str(ROOT / script), run_name="__main__")
+    else:
+        print("1/5 Base afi.db déjà prête : conservée (utiliser --rebuild pour la reconstruire)")
 
     import warnings
     warnings.filterwarnings("ignore")
@@ -49,7 +68,8 @@ def main() -> None:
         semantic_search._DENSE_DISABLED = True
         import config
         config.gemini_key = lambda: ""  # noqa: E731
-    print("  ", semantic_search.index_all(force=True))
+    # force=False : seuls les passages manquants sont indexés (les vecteurs déjà calculés sont gardés)
+    print("  ", semantic_search.index_all(force=rebuild))
 
     print("5/5 Jeu de test hors ligne…")
     import evaluation

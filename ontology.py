@@ -583,7 +583,23 @@ def check_consistency(g: Optional[Graph] = None) -> dict[str, Any]:
     families = {f: len(set(g.subjects(RDF.type, AFI[f]))) +
                 sum(len(set(g.subjects(RDF.type, AFI[c["id"]]))) for c in CONCEPT_DEFINITIONS if c.get("parent") == f)
                 for f in TOP_FAMILIES}
-    return {"consistent": not problems, "problems": problems[:20], "instances_par_famille": families,
+    # BNF19 : une requête SPARQL 1.1 de test par famille de concepts + rechargement de l'export Turtle
+    sparql_tests = {}
+    for fam in TOP_FAMILIES:
+        q = (f"PREFIX afi: <{AFI}> PREFIX rdfs: <{RDFS}> "
+             f"SELECT (COUNT(DISTINCT ?x) AS ?n) WHERE {{ ?x a ?c . ?c rdfs:subClassOf* afi:{fam} . }}")
+        sparql_tests[fam] = int(next(iter(g.query(q)))[0])
+    turtle_ok, turtle_err = True, ""
+    try:
+        Graph().parse(str(ONTOLOGY_TTL), format="turtle")
+    except Exception as e:
+        turtle_ok, turtle_err = False, str(e)[:200]
+    tagged = sum(1 for _, _, o in g.triples((None, SKOS.altLabel, None)) if getattr(o, "language", None))
+    total_alt = sum(1 for _ in g.triples((None, SKOS.altLabel, None)))
+    return {"consistent": not problems, "sparql_par_famille": sparql_tests,
+            "sparql_ok": all(v > 0 for v in sparql_tests.values()),
+            "export_turtle_recharge": turtle_ok, "erreur_turtle": turtle_err,
+            "synonymes_balises": f"{tagged}/{total_alt}", "problems": problems[:20], "instances_par_famille": families,
             "triples": len(g)}
 
 

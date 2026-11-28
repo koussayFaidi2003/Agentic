@@ -21,9 +21,16 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
 ]
 
 _NAME_INTRO = re.compile(
-    r"(?P<intro>\b(?:je m'appelle|mon nom est|my name is|ich heiße|ich heisse|benim adım|adım|esmi|ismi|"
+    r"(?P<intro>\b(?:je m['’ ]?appelle|jm['’ ]?appelle|mon nom est|my name is|ich heiße|ich heisse|benim adım|adım|esmi|ismi|"
     r"ana esmi|اسمي|انا اسمي|أنا اسمي)\s+)(?P<name>[\w؀-ۿ'-]+(?:\s+[\w؀-ۿ'-]+){0,2})",
     re.IGNORECASE,
+)
+
+# « je suis Mohamed Ben Ali », « I am Sami », « ena Ahmed » : nom seulement s'il commence par une majuscule
+# (« je suis intéressé », « I am looking » ne sont pas touchés)
+_NAME_CAPITALIZED = re.compile(
+    r"(?P<intro>\b(?i:je suis|moi c'est|i am|i'm|this is|ich bin|ena|ana|nheb nqollek ena)\s+)"
+    r"(?P<name>[A-ZÀ-Ý][a-zà-ÿ'-]+(?:\s+(?:[A-ZÀ-Ý][a-zà-ÿ'-]+|ben|bin|el|ould|bent)){0,3})"
 )
 
 
@@ -32,6 +39,7 @@ def anonymize(text: str) -> str:
     if not text:
         return text
     out = _NAME_INTRO.sub(lambda m: m.group("intro") + "[NOM]", text)
+    out = _NAME_CAPITALIZED.sub(lambda m: m.group("intro") + "[NOM]", out)
     for rx, repl in _PATTERNS:
         out = rx.sub(repl, out)
     return out

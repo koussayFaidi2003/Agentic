@@ -482,3 +482,117 @@ def find_best_lots(
         "resultats": best,
         "note": "Prix au m² et superficies lus dans la base AFI ; coût indicatif = prix au m² × superficie (hors frais).",
     }
+
+
+# ── Carte (zones, lots et proximité géographique) ────────────────────────────
+_LOT_LIBRE = "l.LOT_ETAT = 1 AND (l.LOT_PROMOTEUR IS NULL OR l.LOT_PROMOTEUR = '')"
+
+
+def _map_zone_filter() -> str:
+    """Zones visibles sur la carte publique (zone_show = 1), sauf réglage MAP_SHOW_HIDDEN_ZONES=1."""
+    show_hidden = str(config.get("MAP_SHOW_HIDDEN_ZONES", "0")) == "1"
+    base = "CAST(z.zone_lat AS REAL) BETWEEN 30 AND 38 AND CAST(z.zone_long AS REAL) BETWEEN 7 AND 12"
+    return base if show_hidden else base + " AND z.zone_show = 1"
+
+
+def map_zones() -> list[dict]:
+    """Toutes les zones de la carte avec position, prix et nombre de lots disponibles."""
+    conn = get_conn()
+    rows = conn.execute(f"""
+        SELECT z.code_zone, z.zone_libelle_francais, z.zone_libelle_arabe, z.gouv_id, z.prixunitaire, z.zone_devReg,
+               CAST(z.zone_lat AS REAL) AS lat, CAST(z.zone_long AS REAL) AS lng,
+               (SELECT COUNT(*) FROM lots l WHERE l.ZONE_ID = CAST(z.code_zone AS TEXT) AND {_LOT_LIBRE}) AS lots_disponibles,
+               (SELECT COUNT(*) FROM lots_kml k WHERE k.ZONE_ID = CAST(z.code_zone AS TEXT)) AS nb_polygones
+        FROM zones z WHERE {_map_zone_filter()}
+    """).fetchall()
+    conn.close()
+    return [_enrich_zone(dict(r)) for r in rows]
+
+
+def _parse_kml_coords(raw: str) -> list[list[float]]:
+    """« lon,lat,0 lon,lat,0 … » -> [[lat, lon], …] (ordre Leaflet)."""
+    pts = []
+    for triple in (raw or "").split():
+        parts = [p for p in triple.split(",") if p.strip()]
+        if len(parts) >= 2:
+            try:
+                lon, lat = float(parts[0]), float(parts[1])
+            except ValueError:
+                continue
+            if 30 <= lat <= 38 and 7 <= lon <= 12:
+                pts.append([round(lat, 7), round(lon, 7)])
+    return pts
+
+
+def zone_lots_geo(code_zone: int) -> dict:
+    """Polygones des lots d'une zone avec leur statut (aucun nom de promoteur : confidentialité)."""
+    zone = get_zone_details(int(code_zone))
+    if not zone:
+        return {"zone": None, "lots": []}
+    conn = get_conn()
+    rows = conn.execute(f"""
+        SELECT k.LOT_NUM AS kml_num, k.LOT_COORDINATES AS coords, l.LOT_ID, l.LOT_NUM, l.LOT_SUP_LOTIS,
+               CASE WHEN l.LOT_ID IS NULL THEN 'inconnu' WHEN {_LOT_LIBRE} THEN 'disponible' ELSE 'occupe' END AS statut
+        FROM lots_kml k
+        LEFT JOIN lots l ON l.ZONE_ID = k.ZONE_ID AND TRIM(l.LOT_NUM) = TRIM(k.LOT_NUM)
+        WHERE k.ZONE_ID = ?
+    """, (str(code_zone),)).fetchall()
+    conn.close()
+    prix = zone.get("prixunitaire") or None
+    lots, seen = [], set()
+    for r in rows:
+        pts = _parse_kml_coords(r["coords"])
+        if len(pts) < 3:
+            continue
+        key = (r["LOT_ID"], r["kml_num"])
+        if key in seen:
+            continue
+        seen.add(key)
+        sup = r["LOT_SUP_LOTIS"]
+        lots.append({
+            "lot_id": r["LOT_ID"], "numero": (r["LOT_NUM"] or r["kml_num"] or "").strip(), "statut": r["statut"],
+            "superficie_m2": sup, "prix_dt_m2": prix,
+            "cout_indicatif_dt": round(prix * sup, 3) if prix and sup and r["statut"] == "disponible" else None,
+            "polygone": pts,
+        })
+    return {
+        "zone": {"code_zone": zone["code_zone"], "nom": zone["zone_libelle_francais"], "nom_ar": zone["zone_libelle_arabe"],
+                 "gouvernorat": zone["gouvernorat_fr"], "prix_dt_m2": prix, "dev_regional": zone["is_dev_reg"],
+                 "lat": _to_float(zone.get("zone_lat")), "lng": _to_float(zone.get("zone_long")),
+                 "lots_disponibles": zone["lots_disponibles_count"],
+                 "commodites": [f"{c['type_fr']} {c['zc_libelle_francais']} ({c['value']})" for c in zone["commodites"]]},
+        # Lots disponibles sans polygone : listés quand même (la carte ne dessine que ceux qui ont une géométrie)
+        "lots_disponibles_sans_polygone": [
+            {"lot_id": l["LOT_ID"], "numero": l["LOT_NUM"], "superficie_m2": l["LOT_SUP_LOTIS"]}
+            for l in zone["lots_disponibles_liste"]
+            if l["LOT_ID"] not in {x["lot_id"] for x in lots} and (l["LOT_SUP_LOTIS"] or 0) > 0  # pas les écritures d'ajustement (ex. « فارق تحديد », -39 m²)
+        ],
+        "lots": lots,
+    }
+
+
+def _to_float(v) -> Optional[float]:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def zones_near(lat: float, lng: float, radius_km: float = 30, only_available: bool = True, limit: int = 10) -> list[dict]:
+    """Zones dans un rayon autour d'un point choisi sur la carte, triées par distance (haversine)."""
+    import math
+
+    out = []
+    for z in map_zones():
+        if only_available and not z["lots_disponibles"]:
+            continue
+        p1, p2 = math.radians(lat), math.radians(z["lat"])
+        dphi, dl = p2 - p1, math.radians(z["lng"] - lng)
+        a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+        d = 6371 * 2 * math.asin(math.sqrt(a))
+        if d <= radius_km:
+            out.append({"code_zone": z["code_zone"], "nom": z["zone_libelle_francais"], "gouvernorat": z["gouvernorat_fr"],
+                        "distance_km": round(d, 1), "lots_disponibles": z["lots_disponibles"],
+                        "prix_dt_m2": z["prixunitaire"] or None, "dev_regional": z["is_dev_reg"],
+                        "lat": z["lat"], "lng": z["lng"]})
+    return sorted(out, key=lambda x: x["distance_km"])[:limit]

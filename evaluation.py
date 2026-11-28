@@ -23,7 +23,7 @@ def load_tests() -> dict[str, Any]:
     return json.loads(TEST_FILE.read_text(encoding="utf-8"))
 
 
-def evaluate(categories: tuple[str, ...] = ("langue", "concept", "service", "connaissance"),
+def evaluate(categories: tuple[str, ...] = ("langue", "concept", "service", "connaissance", "coherence"),
              use_dense: bool = True) -> dict[str, Any]:
     import language
     import ontology
@@ -68,12 +68,30 @@ def evaluate(categories: tuple[str, ...] = ("langue", "concept", "service", "con
             record("service", case, ok, r.get("service", {}).get("id") or r["status"])
 
     if "connaissance" in categories:
+        previous = semantic_search._DENSE_DISABLED
         if not use_dense:
             semantic_search._DENSE_DISABLED = True
-        for case in tests["connaissance"]:
-            res = semantic_search.search(case["q"], limit=3)
-            ids = [c["id"] for c in res["connaissances"]]
-            record("connaissance", case, any(f in ids for f in case["fiches"]), ids)
+        try:
+            for case in tests["connaissance"]:
+                res = semantic_search.search(case["q"], limit=3)
+                ids = [c["id"] for c in res["connaissances"]]
+                record("connaissance", case, any(f in ids for f in case["fiches"]), ids)
+        finally:
+            semantic_search._DENSE_DISABLED = previous  # ne pas désactiver le moteur dense pour le serveur
+
+    if "coherence" in categories:
+        # BNF13 : la même demande dans les 8 langues doit donner exactement les mêmes zones, lots et chiffres
+        import agent
+        import database as db
+        for grp in tests.get("coherence", []):
+            sigs = []
+            for case in grp["questions"]:
+                crit = agent._extract_criteria(case["q"])
+                res = db.find_best_lots(**crit, limit=6)["resultats"] if any(crit.values()) else []
+                sigs.append((tuple((x["code_zone"], x["LOT_ID"], x["prixunitaire"]) for x in res), crit))
+            ref = sigs[0][0]
+            for case, (sig, crit) in zip(grp["questions"], sigs):
+                record("coherence", case, bool(sig) and sig == ref, {"criteres": crit, "zones": [z for z, _, _ in sig]})
 
     total_ok = sum(c["ok"] for c in per_cat.values())
     total = sum(c["total"] for c in per_cat.values()) or 1

@@ -58,12 +58,24 @@ def _startup() -> None:
         try:
             ontology.get_graph()
             semantic_search._load_index()
-            if str(config.get("SOURCES_AUTO_REFRESH", "0")) == "1":
-                sources.refresh_all(only_stale=True)  # lecture au moins hebdomadaire (BNF14)
         except Exception as e:
             print(f"[Dalila startup] {e}")
 
+    def weekly_sources():
+        """BNF14 : chaque URL configurée est relue au moins une fois par semaine (vérification toutes les 6 h)."""
+        import time as _t
+        _t.sleep(60)
+        while str(config.get("SOURCES_AUTO_REFRESH", "1")) == "1":
+            try:
+                r = sources.refresh_all(only_stale=True)
+                if r["lues"]:
+                    print(f"[Dalila sources] relecture hebdomadaire : {r['succes']} succès, {r['echecs']} échecs")
+            except Exception as e:
+                print(f"[Dalila sources] {e}")
+            _t.sleep(6 * 3600)
+
     threading.Thread(target=warm, daemon=True).start()
+    threading.Thread(target=weekly_sources, daemon=True).start()
 
 
 # ── Pages ────────────────────────────────────────────────────────────────────
@@ -203,6 +215,36 @@ def best_lots(min_sup: Optional[int] = None, max_sup: Optional[int] = None, near
               max_km: Optional[float] = None, gouv: Optional[str] = None, sort: str = "prix"):
     """Recherche + proximité + comparaison (BF10)."""
     return db.find_best_lots(min_sup=min_sup, max_sup=max_sup, near=near, max_km=max_km, gouv=gouv, sort=sort)
+
+
+# ── Carte (zones, lots, proximité) ───────────────────────────────────────────
+@app.get("/api/map/zones")
+def map_zones():
+    """Zones de la carte publique : position, prix, lots disponibles."""
+    zones = db.map_zones()
+    return {"count": len(zones), "zones": [{
+        "code_zone": z["code_zone"], "nom": z["zone_libelle_francais"], "nom_ar": z["zone_libelle_arabe"],
+        "gouvernorat": z["gouvernorat_fr"], "gouvernorat_ar": z["gouvernorat_ar"], "lat": z["lat"], "lng": z["lng"],
+        "prix_dt_m2": z["prixunitaire"] or None, "dev_regional": z["is_dev_reg"],
+        "lots_disponibles": z["lots_disponibles"], "a_des_polygones": z["nb_polygones"] > 0,
+    } for z in zones]}
+
+
+@app.get("/api/map/zones/{code_zone}/lots")
+def map_zone_lots(code_zone: int):
+    """Polygones des lots d'une zone avec leur statut (disponible / occupé), superficie et prix."""
+    res = db.zone_lots_geo(code_zone)
+    if not res["zone"]:
+        raise HTTPException(status_code=404, detail="Zone introuvable")
+    res["zone"]["cahier_charges_pdf"] = dalila_agent._find_zone_pdf(code_zone)
+    return res
+
+
+@app.get("/api/map/near")
+def map_near(lat: float = Query(..., ge=30, le=38), lng: float = Query(..., ge=7, le=12),
+             radius_km: float = Query(30, gt=0, le=200), limit: int = Query(10, ge=1, le=50)):
+    """Zones avec lots disponibles autour d'un point cliqué sur la carte."""
+    return {"centre": {"lat": lat, "lng": lng}, "radius_km": radius_km, "zones": db.zones_near(lat, lng, radius_km, limit=limit)}
 
 
 @app.get("/api/knowledge")

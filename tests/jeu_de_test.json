@@ -1,104 +1,604 @@
 {
   "_description": "Jeu de test de Dalila (BNF1, BNF5, BNF13, BNF17). Chaque cas porte une langue attendue ; les catégories testent la détection de langue (BF1), la compréhension par l'ontologie (BF2, BF17), l'orientation vers un service (BF22-BF24), la recherche dans la base de connaissances (BF17) et le hors périmètre.",
   "langue": [
-    {"q": "n7eb terrain f Sfax", "lang": "tn"},
-    {"q": "3andi projet sardine", "lang": "tn"},
-    {"q": "عندي مشروع سردين", "lang": "tn"},
-    {"q": "نحب قطعة أرض في صفاقس", "lang": "tn"},
-    {"q": "chnowa el wra9 elli lezmin bech nechri 9at3a ?", "lang": "tn"},
-    {"q": "Je cherche un terrain de 3000 m² à Sousse", "lang": "fr"},
-    {"q": "Quels documents faut-il pour acheter un lot ?", "lang": "fr"},
-    {"q": "I need an industrial plot near a port", "lang": "en"},
-    {"q": "What documents do I need to buy a plot?", "lang": "en"},
-    {"q": "أريد الحصول على قطعة أرض صناعية في سوسة", "lang": "ar"},
-    {"q": "ما هي الوثائق المطلوبة لاقتناء مقسم صناعي؟", "lang": "ar"},
-    {"q": "wach kayen terrain f Sfax? bghit nchri", "lang": "dz"},
-    {"q": "واش كاين أرض بزاف في سوسة", "lang": "dz"},
-    {"q": "nebbi 9at3a ardh halba kbira", "lang": "ly"},
-    {"q": "شن الوثائق اللي نبي نجيبها", "lang": "ly"},
-    {"q": "Ich suche ein Grundstück in der Nähe eines Hafens", "lang": "de"},
-    {"q": "Welche Unterlagen brauche ich für den Kauf eines Grundstücks?", "lang": "de"},
-    {"q": "Liman yakınında bir arsa arıyorum", "lang": "tr"},
-    {"q": "Arsa satın almak için hangi belgeler gerekli?", "lang": "tr"}
+    {
+      "q": "n7eb terrain f Sfax",
+      "lang": "tn"
+    },
+    {
+      "q": "3andi projet sardine",
+      "lang": "tn"
+    },
+    {
+      "q": "عندي مشروع سردين",
+      "lang": "tn"
+    },
+    {
+      "q": "نحب قطعة أرض في صفاقس",
+      "lang": "tn"
+    },
+    {
+      "q": "chnowa el wra9 elli lezmin bech nechri 9at3a ?",
+      "lang": "tn"
+    },
+    {
+      "q": "Je cherche un terrain de 3000 m² à Sousse",
+      "lang": "fr"
+    },
+    {
+      "q": "Quels documents faut-il pour acheter un lot ?",
+      "lang": "fr"
+    },
+    {
+      "q": "I need an industrial plot near a port",
+      "lang": "en"
+    },
+    {
+      "q": "What documents do I need to buy a plot?",
+      "lang": "en"
+    },
+    {
+      "q": "أريد الحصول على قطعة أرض صناعية في سوسة",
+      "lang": "ar"
+    },
+    {
+      "q": "ما هي الوثائق المطلوبة لاقتناء مقسم صناعي؟",
+      "lang": "ar"
+    },
+    {
+      "q": "wach kayen terrain f Sfax? bghit nchri",
+      "lang": "dz"
+    },
+    {
+      "q": "واش كاين أرض بزاف في سوسة",
+      "lang": "dz"
+    },
+    {
+      "q": "nebbi 9at3a ardh halba kbira",
+      "lang": "ly"
+    },
+    {
+      "q": "شن الوثائق اللي نبي نجيبها",
+      "lang": "ly"
+    },
+    {
+      "q": "nebbi ardh fi Sfax",
+      "lang": "ly"
+    },
+    {
+      "q": "Ich suche ein Grundstück in der Nähe eines Hafens",
+      "lang": "de"
+    },
+    {
+      "q": "Welche Unterlagen brauche ich für den Kauf eines Grundstücks?",
+      "lang": "de"
+    },
+    {
+      "q": "Liman yakınında bir arsa arıyorum",
+      "lang": "tr"
+    },
+    {
+      "q": "Arsa satın almak için hangi belgeler gerekli?",
+      "lang": "tr"
+    }
   ],
   "concept": [
-    {"q": "terrain", "lang": "fr", "concept": "afi:Lot"},
-    {"q": "plot", "lang": "en", "concept": "afi:Lot"},
-    {"q": "أرض", "lang": "ar", "concept": "afi:Lot"},
-    {"q": "9at3a", "lang": "tn", "concept": "afi:Lot"},
-    {"q": "Grundstück", "lang": "de", "concept": "afi:Lot"},
-    {"q": "arsa", "lang": "tr", "concept": "afi:Lot"},
-    {"q": "3andi projet sardine", "lang": "tn", "concept": "afi:SecteurActivite"},
-    {"q": "عندي مشروع سردين", "lang": "tn", "concept": "afi:SecteurActivite"},
-    {"q": "subvention pour mon usine", "lang": "fr", "concept": "afi:Incitation"},
-    {"q": "min7a lel machrou3", "lang": "tn", "concept": "afi:Incitation"},
-    {"q": "منحة للمشروع", "lang": "ar", "concept": "afi:Incitation"},
-    {"q": "Förderung für meine Fabrik", "lang": "de", "concept": "afi:Incitation"},
-    {"q": "fabrikam için teşvik", "lang": "tr", "concept": "afi:Incitation"},
-    {"q": "zone industrielle proche du port", "lang": "fr", "concept": "afi:Commodite"},
-    {"q": "Gewerbegebiet nahe Hafen", "lang": "de", "concept": "afi:Commodite"},
-    {"q": "منطقة صناعية قرب الميناء", "lang": "ar", "concept": "afi:Commodite"},
-    {"q": "wach kayen terrain 9rib mel port", "lang": "dz", "concept": "afi:Commodite"},
-    {"q": "ga6a3 ardh 9rib mel mina", "lang": "ly", "concept": "afi:Commodite"}
+    {
+      "q": "terrain",
+      "lang": "fr",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "plot",
+      "lang": "en",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "أرض",
+      "lang": "ar",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "9at3a",
+      "lang": "tn",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "Grundstück",
+      "lang": "de",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "arsa",
+      "lang": "tr",
+      "concept": "afi:Lot"
+    },
+    {
+      "q": "3andi projet sardine",
+      "lang": "tn",
+      "concept": "afi:SecteurActivite"
+    },
+    {
+      "q": "عندي مشروع سردين",
+      "lang": "tn",
+      "concept": "afi:SecteurActivite"
+    },
+    {
+      "q": "subvention pour mon usine",
+      "lang": "fr",
+      "concept": "afi:Incitation"
+    },
+    {
+      "q": "min7a lel machrou3",
+      "lang": "tn",
+      "concept": "afi:Incitation"
+    },
+    {
+      "q": "منحة للمشروع",
+      "lang": "ar",
+      "concept": "afi:Incitation"
+    },
+    {
+      "q": "Förderung für meine Fabrik",
+      "lang": "de",
+      "concept": "afi:Incitation"
+    },
+    {
+      "q": "fabrikam için teşvik",
+      "lang": "tr",
+      "concept": "afi:Incitation"
+    },
+    {
+      "q": "zone industrielle proche du port",
+      "lang": "fr",
+      "concept": "afi:Commodite"
+    },
+    {
+      "q": "Gewerbegebiet nahe Hafen",
+      "lang": "de",
+      "concept": "afi:Commodite"
+    },
+    {
+      "q": "منطقة صناعية قرب الميناء",
+      "lang": "ar",
+      "concept": "afi:Commodite"
+    },
+    {
+      "q": "wach kayen terrain 9rib mel port",
+      "lang": "dz",
+      "concept": "afi:Commodite"
+    },
+    {
+      "q": "ga6a3 ardh 9rib mel mina",
+      "lang": "ly",
+      "concept": "afi:Commodite"
+    }
   ],
   "service": [
-    {"q": "La banque me demande un papier pour mon prêt", "lang": "fr", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "The bank asks me for a paper for my loan", "lang": "en", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "البنك طلب مني ورقة للقرض", "lang": "ar", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "el bank t7eb war9a lel 9ardh", "lang": "tn", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "البنكة طلبت مني ورقة على خاطر الكريدي", "lang": "tn", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "l'bank rahi t7eb war9a 3la le crédit", "lang": "dz", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "المصرف يبي ورقة للقرض", "lang": "ly", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "Die Bank verlangt ein Dokument für meinen Kredit", "lang": "de", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "Bankam kredi için bir belge istiyor", "lang": "tr", "status": "clarify", "choices_include": "insertion_hypotheque"},
-    {"q": "Pour obtenir un nouveau prêt (hypothèque)", "lang": "fr", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "Bech nekhou 9ardh jdid (rahn)", "lang": "tn", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "للحصول على قرض جديد (رهن)", "lang": "ar", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "To get a new loan (mortgage)", "lang": "en", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "Für einen neuen Kredit (Hypothek)", "lang": "de", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "Yeni kredi almak için (ipotek)", "lang": "tr", "status": "found", "service": "insertion_hypotheque"},
-    {"q": "Comment participer à une vente aux enchères ?", "lang": "fr", "status": "found", "service": "vente_encheres"},
-    {"q": "Combien coûte une attestation de situation foncière ?", "lang": "fr", "status": "found", "service": "situation_fonciere"},
-    {"q": "Je veux une copie conforme de mon contrat de vente", "lang": "fr", "status": "found", "service": "copie_conforme"},
-    {"q": "Autorisation de vente pour une société de leasing", "lang": "fr", "status": "found", "service": "autorisation_vente"},
-    {"q": "Comment obtenir la mainlevée sur mon terrain ?", "lang": "fr", "status": "found", "service": "mainlevee"},
-    {"q": "Je veux l'acte de précision pour avoir un titre foncier", "lang": "fr", "status": "found", "service": "acte_precision"},
-    {"q": "nheb nechri 9at3a", "lang": "tn", "status": "found", "service": "acquisition_lot"},
-    {"q": "How can I take part in an auction?", "lang": "en", "status": "found", "service": "vente_encheres"},
-    {"q": "كيف أحصل على نسخة مطابقة من العقد؟", "lang": "ar", "status": "found", "service": "copie_conforme"},
-    {"q": "Wie nehme ich an einer Versteigerung teil?", "lang": "de", "status": "found", "service": "vente_encheres"},
-    {"q": "Açık artırmaya nasıl katılırım?", "lang": "tr", "status": "found", "service": "vente_encheres"},
-    {"q": "Je veux un permis de conduire", "lang": "fr", "status": "not_covered"},
-    {"q": "I want to renew my passport", "lang": "en", "status": "not_covered"}
+    {
+      "q": "La banque me demande un papier pour mon prêt",
+      "lang": "fr",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "The bank asks me for a paper for my loan",
+      "lang": "en",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "البنك طلب مني ورقة للقرض",
+      "lang": "ar",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "el bank t7eb war9a lel 9ardh",
+      "lang": "tn",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "البنكة طلبت مني ورقة على خاطر الكريدي",
+      "lang": "tn",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "l'bank rahi t7eb war9a 3la le crédit",
+      "lang": "dz",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "المصرف يبي ورقة للقرض",
+      "lang": "ly",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "Die Bank verlangt ein Dokument für meinen Kredit",
+      "lang": "de",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "Bankam kredi için bir belge istiyor",
+      "lang": "tr",
+      "status": "clarify",
+      "choices_include": "insertion_hypotheque"
+    },
+    {
+      "q": "Pour obtenir un nouveau prêt (hypothèque)",
+      "lang": "fr",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "Bech nekhou 9ardh jdid (rahn)",
+      "lang": "tn",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "للحصول على قرض جديد (رهن)",
+      "lang": "ar",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "To get a new loan (mortgage)",
+      "lang": "en",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "Für einen neuen Kredit (Hypothek)",
+      "lang": "de",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "Yeni kredi almak için (ipotek)",
+      "lang": "tr",
+      "status": "found",
+      "service": "insertion_hypotheque"
+    },
+    {
+      "q": "Comment participer à une vente aux enchères ?",
+      "lang": "fr",
+      "status": "found",
+      "service": "vente_encheres"
+    },
+    {
+      "q": "Combien coûte une attestation de situation foncière ?",
+      "lang": "fr",
+      "status": "found",
+      "service": "situation_fonciere"
+    },
+    {
+      "q": "Je veux une copie conforme de mon contrat de vente",
+      "lang": "fr",
+      "status": "found",
+      "service": "copie_conforme"
+    },
+    {
+      "q": "Autorisation de vente pour une société de leasing",
+      "lang": "fr",
+      "status": "found",
+      "service": "autorisation_vente"
+    },
+    {
+      "q": "Comment obtenir la mainlevée sur mon terrain ?",
+      "lang": "fr",
+      "status": "found",
+      "service": "mainlevee"
+    },
+    {
+      "q": "Je veux l'acte de précision pour avoir un titre foncier",
+      "lang": "fr",
+      "status": "found",
+      "service": "acte_precision"
+    },
+    {
+      "q": "nheb nechri 9at3a",
+      "lang": "tn",
+      "status": "found",
+      "service": "acquisition_lot"
+    },
+    {
+      "q": "How can I take part in an auction?",
+      "lang": "en",
+      "status": "found",
+      "service": "vente_encheres"
+    },
+    {
+      "q": "كيف أحصل على نسخة مطابقة من العقد؟",
+      "lang": "ar",
+      "status": "found",
+      "service": "copie_conforme"
+    },
+    {
+      "q": "Wie nehme ich an einer Versteigerung teil?",
+      "lang": "de",
+      "status": "found",
+      "service": "vente_encheres"
+    },
+    {
+      "q": "Açık artırmaya nasıl katılırım?",
+      "lang": "tr",
+      "status": "found",
+      "service": "vente_encheres"
+    },
+    {
+      "q": "Je veux un permis de conduire",
+      "lang": "fr",
+      "status": "not_covered"
+    },
+    {
+      "q": "I want to renew my passport",
+      "lang": "en",
+      "status": "not_covered"
+    }
   ],
   "connaissance": [
-    {"q": "Combien coûte une attestation de situation foncière ?", "lang": "fr", "fiches": [18]},
-    {"q": "Quels documents pour acheter un lot en zone de développement régional ?", "lang": "fr", "fiches": [14, 12]},
-    {"q": "Comment contacter l'AFI ?", "lang": "fr", "fiches": [26, 3, 5]},
-    {"q": "Comment se déroule une vente aux enchères ?", "lang": "fr", "fiches": [24, 25]},
-    {"q": "How much is a land status certificate?", "lang": "en", "fiches": [18]},
-    {"q": "قداش تكلف شهادة الوضعية العقارية", "lang": "tn", "fiches": [18]},
-    {"q": "ما هي الوثائق المطلوبة للمشاركة في البتة؟", "lang": "ar", "fiches": [25, 24]},
-    {"q": "Wie viel kostet eine Bescheinigung über die Grundstückslage?", "lang": "de", "fiches": [18]},
-    {"q": "Tapu durum belgesi ne kadar?", "lang": "tr", "fiches": [18]}
+    {
+      "q": "Combien coûte une attestation de situation foncière ?",
+      "lang": "fr",
+      "fiches": [
+        18
+      ]
+    },
+    {
+      "q": "Quels documents pour acheter un lot en zone de développement régional ?",
+      "lang": "fr",
+      "fiches": [
+        14,
+        12
+      ]
+    },
+    {
+      "q": "Comment contacter l'AFI ?",
+      "lang": "fr",
+      "fiches": [
+        26,
+        3,
+        5
+      ]
+    },
+    {
+      "q": "Comment se déroule une vente aux enchères ?",
+      "lang": "fr",
+      "fiches": [
+        24,
+        25
+      ]
+    },
+    {
+      "q": "How much is a land status certificate?",
+      "lang": "en",
+      "fiches": [
+        18
+      ]
+    },
+    {
+      "q": "قداش تكلف شهادة الوضعية العقارية",
+      "lang": "tn",
+      "fiches": [
+        18
+      ]
+    },
+    {
+      "q": "ما هي الوثائق المطلوبة للمشاركة في البتة؟",
+      "lang": "ar",
+      "fiches": [
+        25,
+        24
+      ]
+    },
+    {
+      "q": "Wie viel kostet eine Bescheinigung über die Grundstückslage?",
+      "lang": "de",
+      "fiches": [
+        18
+      ]
+    },
+    {
+      "q": "Tapu durum belgesi ne kadar?",
+      "lang": "tr",
+      "fiches": [
+        18
+      ]
+    }
   ],
   "hors_perimetre": [
-    {"q": "Peux-tu résoudre 2x + 5 = 15 ?", "lang": "fr"},
-    {"q": "What's the weather in Paris tomorrow?", "lang": "en"},
-    {"q": "عطيني وصفة كسكسي", "lang": "tn"}
+    {
+      "q": "Peux-tu résoudre 2x + 5 = 15 ?",
+      "lang": "fr"
+    },
+    {
+      "q": "What's the weather in Paris tomorrow?",
+      "lang": "en"
+    },
+    {
+      "q": "عطيني وصفة كسكسي",
+      "lang": "tn"
+    }
   ],
   "llm": [
-    {"q": "Je cherche un terrain pour installer une usine dans la région de Sousse", "lang": "fr", "expect": "asks_details"},
-    {"q": "Lot de 3000 m² près d'un port, le moins cher possible", "lang": "fr", "expect": "figures"},
-    {"q": "n7eb terrain f Sfax", "lang": "tn", "expect": "figures"},
-    {"q": "I need a 5000 m2 plot in Bizerte", "lang": "en", "expect": "figures"},
-    {"q": "أريد قطعة أرض في المنستير", "lang": "ar", "expect": "figures"},
-    {"q": "Ich suche ein Grundstück in Sfax", "lang": "de", "expect": "figures"},
-    {"q": "Sfax'ta arsa arıyorum", "lang": "tr", "expect": "figures"},
-    {"q": "wach kayen terrain f Sousse", "lang": "dz", "expect": "figures"},
-    {"q": "nebbi ardh fi Sfax", "lang": "ly", "expect": "figures"},
-    {"q": "La banque me demande un papier pour mon prêt", "lang": "fr", "expect": "choices"},
-    {"q": "Peux-tu résoudre 2x + 5 = 15 ?", "lang": "fr", "expect": "refuse"},
-    {"q": "3andi projet sardine", "lang": "tn", "expect": "apia"}
+    {
+      "q": "Je cherche un terrain pour installer une usine dans la région de Sousse",
+      "lang": "fr",
+      "expect": "asks_details"
+    },
+    {
+      "q": "Lot de 3000 m² près d'un port, le moins cher possible",
+      "lang": "fr",
+      "expect": "figures"
+    },
+    {
+      "q": "n7eb terrain f Sfax",
+      "lang": "tn",
+      "expect": "figures"
+    },
+    {
+      "q": "I need a 5000 m2 plot in Bizerte",
+      "lang": "en",
+      "expect": "figures"
+    },
+    {
+      "q": "أريد قطعة أرض في المنستير",
+      "lang": "ar",
+      "expect": "figures"
+    },
+    {
+      "q": "Ich suche ein Grundstück in Sfax",
+      "lang": "de",
+      "expect": "figures"
+    },
+    {
+      "q": "Sfax'ta arsa arıyorum",
+      "lang": "tr",
+      "expect": "figures"
+    },
+    {
+      "q": "wach kayen terrain f Sousse",
+      "lang": "dz",
+      "expect": "figures"
+    },
+    {
+      "q": "nebbi ardh fi Sfax",
+      "lang": "ly",
+      "expect": "figures"
+    },
+    {
+      "q": "La banque me demande un papier pour mon prêt",
+      "lang": "fr",
+      "expect": "choices"
+    },
+    {
+      "q": "Peux-tu résoudre 2x + 5 = 15 ?",
+      "lang": "fr",
+      "expect": "refuse"
+    },
+    {
+      "q": "3andi projet sardine",
+      "lang": "tn",
+      "expect": "apia"
+    }
+  ],
+  "coherence": [
+    {
+      "groupe": "Sfax_3000m2",
+      "questions": [
+        {
+          "q": "Je cherche un terrain de 3000 m² à Sfax",
+          "lang": "fr"
+        },
+        {
+          "q": "I need a 3000 m2 plot in Sfax",
+          "lang": "en"
+        },
+        {
+          "q": "أبحث عن أرض مساحتها 3000 م² في صفاقس",
+          "lang": "ar"
+        },
+        {
+          "q": "n7eb terrain 3000 m2 f Sfax",
+          "lang": "tn"
+        },
+        {
+          "q": "wach kayen terrain 3000 m2 f Sfax",
+          "lang": "dz"
+        },
+        {
+          "q": "nebbi ardh 3000 m2 fi Sfax",
+          "lang": "ly"
+        },
+        {
+          "q": "Ich suche ein Grundstück mit 3000 m2 in Sfax",
+          "lang": "de"
+        },
+        {
+          "q": "Sfax'ta 3000 m2 arsa arıyorum",
+          "lang": "tr"
+        }
+      ]
+    },
+    {
+      "groupe": "Port",
+      "questions": [
+        {
+          "q": "Je cherche un lot près d'un port",
+          "lang": "fr"
+        },
+        {
+          "q": "I need a plot near a port",
+          "lang": "en"
+        },
+        {
+          "q": "أريد أرضا قرب الميناء",
+          "lang": "ar"
+        },
+        {
+          "q": "n7eb terrain 9rib mel port",
+          "lang": "tn"
+        },
+        {
+          "q": "wach kayen terrain 9rib mel port",
+          "lang": "dz"
+        },
+        {
+          "q": "nebbi ardh 9rib mel mina",
+          "lang": "ly"
+        },
+        {
+          "q": "Ich suche ein Grundstück in der Nähe eines Hafens",
+          "lang": "de"
+        },
+        {
+          "q": "Liman yakınında bir arsa arıyorum",
+          "lang": "tr"
+        }
+      ]
+    },
+    {
+      "groupe": "Monastir_5000m2",
+      "questions": [
+        {
+          "q": "Terrain de 5000 m² à Monastir",
+          "lang": "fr"
+        },
+        {
+          "q": "5000 m2 plot in Monastir",
+          "lang": "en"
+        },
+        {
+          "q": "أرض 5000 متر مربع في المنستير",
+          "lang": "ar"
+        },
+        {
+          "q": "n7eb 9at3a 5000 m2 f Monastir",
+          "lang": "tn"
+        },
+        {
+          "q": "bghit terrain 5000 m2 f Monastir",
+          "lang": "dz"
+        },
+        {
+          "q": "nebbi ardh 5000 m2 fi Monastir",
+          "lang": "ly"
+        },
+        {
+          "q": "Grundstück 5000 m2 in Monastir",
+          "lang": "de"
+        },
+        {
+          "q": "Monastir'de 5000 m2 arsa",
+          "lang": "tr"
+        }
+      ]
+    }
   ]
 }

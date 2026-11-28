@@ -10,6 +10,7 @@
 | BF2 | Comprendre le tunisien mêlé de français | `language.normalize_for_understanding` (arabizi → arabe) + synonymes `aeb` / `aeb-Latn` | « 3andi projet sardine » et « عندي مشروع سردين » → même concept `Secteur_Peche` | ✅ |
 | BF3 | Répondre dans la langue et l'écriture du visiteur | Analyse injectée dans la consigne (langue + écriture) | Arabizi → réponse en arabizi (tests LLM) | ✅ |
 | BF4 | Fonctions existantes dans les 8 langues | Outils `search_zones`, `find_best_lots`, `get_zone_details`, `advise_project`, `route_afi_service`… | Conversations en tn, fr, en, ar, dz, ly, de, tr (tests LLM) | ✅ |
+| F03, cas 5 | Contexte du visiteur : zone et lot affichés ; chercher une zone ou un lot | Carte Leaflet : zones, polygones des lots (`lots_kml`), recherche autour d'un point ; sélection envoyée à l'agent et relue en base (`agent.resolve_selection`) | « Quels lots sont disponibles dans cette zone ? », « 9adech yeswa el lot hetha ? », « around here » : bonnes zones, chiffres vérifiés | ✅ |
 | BF5 | Zones cliquables et boutons dans toutes les langues | Balises `[[ZONE]]`, `[[LOT]]`, `[[CHOIX]]`, `[[PDF]]`, `[[FORM]]` ; `agent._validate_tags` retire une balise vers une zone inexistante | Rendu `static/index.html` | ✅ |
 | BF6 | Dire quand l'information manque, contact AFI | Consigne + mode sans IA ; contact officiel (fiche 26) | Prix à 0 affiché « non renseigné » | ✅ |
 | BF7 | Question à la voix dans les 8 langues, texte reconnu affiché | Web Speech API (codes régionaux) + `/api/stt` Whisper pour tn / dz / ly | Texte reconnu affiché dans le champ et la bulle | 🟡 taux d'erreur à mesurer |
@@ -43,14 +44,14 @@
 | BNF6 | Ordinateur, tablette, téléphone ; droite à gauche | Mise en page adaptative, `dir=rtl` pour ar / dz / ly | 🟡 à démontrer sur 3 formats |
 | BNF7 | Toute réponse vocale existe en texte | La voix lit toujours la bulle affichée | ✅ |
 | BNF8 | Consentement micro ; audio non conservé | Fenêtre de consentement ; `/api/stt` traite l'audio en mémoire | ✅ |
-| BNF9 | Clés hors du code | `.env` ignoré par git ; `.env.example` | ✅ |
+| BNF9 | Clés hors du code ; aucune donnée personnelle envoyée à un service externe | `.env` ignoré par git ; chaque message est anonymisé (`privacy.anonymize` : nom, téléphone, CIN, RNE, e-mail, IBAN) avant d'être envoyé à Groq, Gemini ou Ollama ; l'audio n'est jamais conservé | ✅ |
 | BNF10 | Moteurs interchangeables par configuration | `DALILA_LLM_ORDER`, `GROQ_MODELS`, `GEMINI_MODEL`, `OLLAMA_MODEL`, `DALILA_TTS_ENGINE`, `DALILA_STT_ENGINE` | ✅ |
 | BNF11 | Service Python + API HTTP, démarrage documenté | `README.md`, `build_db.py`, `POST /carte/chatbot` | ✅ |
 | BNF12 | Licences et coûts déclarés | `docs/API_ET_LICENCES.md` | ✅ |
-| BNF13 | Mêmes zones et chiffres dans les 8 langues | Mêmes outils et données quelle que soit la langue ; jeu de test par langue | ✅ |
-| BNF14 | URL configurées seulement ; texte = donnée ; dernière version conservée | `sources.refresh_url` refuse une URL hors configuration ; phrases d'injection neutralisées ; échec sans perte | ✅ |
+| BNF13 | Mêmes zones et chiffres dans les 8 langues | Catégorie « coherence » du jeu de test : 3 demandes × 8 langues donnent exactement les mêmes zones, lots et prix (24/24) | ✅ |
+| BNF14 | URL configurées seulement ; texte = donnée ; dernière version conservée ; lecture au moins hebdomadaire | `sources.refresh_url` refuse une URL hors configuration ; phrases d'injection neutralisées ; échec sans perte ; tâche de fond qui relit toute URL de plus de 7 jours (vérification toutes les 6 h, `SOURCES_AUTO_REFRESH`) | ✅ |
 | BNF15 | Origine, date, contrôle ; versions | Journal (origine, sessions, scores avant / après) ; versions de l'ontologie dans `data/ontology_versions/` | ✅ |
 | BNF16 | Questions anonymisées avant apprentissage | `privacy.anonymize` (nom, téléphone, CIN, RNE, e-mail, IBAN) | ✅ |
-| BNF17 | Gain mesuré avant / après, par langue | Scores avant / après dans le journal ; `/api/learning/gain` par langue | ✅ |
+| BNF17 | Gain mesuré avant / après, par langue | Chaque ajout inscrit au journal le score global et le taux par langue avant et après (`par_langue_avant`, `par_langue_apres`) ; `/api/learning/gain` | ✅ |
 | BNF18 | Jamais un prix venu d'un visiteur ; plusieurs conversations | Chiffres absents de la source → rejet ; `LEARNING_MIN_SESSIONS=2` | ✅ |
-| BNF19 | OWL 2, RDF, SPARQL 1.1, libellés balisés, export Turtle | Synonymes balisés `fr`, `en`, `ar`, `de`, `tr`, `aeb`, `aeb-Latn`, `arq`, `arq-Latn`, `ayl`, `ayl-Latn` ; raisonneur OWL-RL : cohérente ; une requête SPARQL de test par famille | ✅ |
+| BNF19 | OWL 2, RDF, SPARQL 1.1, libellés balisés, export Turtle | `/api/ontology/check` : raisonneur OWL-RL cohérent ; une requête SPARQL de test par famille (9/9 répondent) ; export Turtle rechargé sans erreur ; 864/864 synonymes balisés par langue | ✅ |

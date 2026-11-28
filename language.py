@@ -127,6 +127,9 @@ MARKERS: dict[str, dict[str, set[str]]] = {
     },
 }
 
+SHARED_MAGHREBI = {"fi", "f", "w", "ena", "enti", "inti", "win", "ken", "3la", "3ala", "m3a", "lel", "lil", "hab", "nheb",
+                   "في", "على", "مع", "وين", "باهي", "كيفاش", "قطعة", "عندي"}
+
 SPECIAL_CHARS = {
     "de": re.compile(r"[äöüß]", re.IGNORECASE),
     "tr": re.compile(r"[ğışİŞĞ]"),
@@ -187,7 +190,9 @@ def detect_language(text: str, fallback: str = "fr") -> dict[str, Any]:
         weight = 1.0
         if lang in ("tn", "dz", "ly") and script in ("arab", "arabizi"):
             weight = 1.3
-        scores[lang] = len(hits) * weight
+        # Mots communs à tous les dialectes maghrébins (« fi », « w », « 3la »…) : indice faible
+        score = sum(0.25 if t in SHARED_MAGHREBI else 1.0 for t in hits)
+        scores[lang] = score * weight
         found[lang] = hits
 
     if script == "arabizi":

@@ -24,6 +24,7 @@ import database as db
 import demandes
 import language
 import ontology
+import privacy
 import services_afi
 
 PDF_DIR = config.PDF_DIR
@@ -60,6 +61,7 @@ RÈGLES NON NÉGOCIABLES :
 - Projet décrit par son secteur (pêche, textile, agroalimentaire...) : appelle `advise_project` pour l'organisme compétent et les zones utiles, et explique le lien.
 - Périmètre : uniquement l'investissement industriel, les terrains et services AFI. Hors sujet (maths, météo, cuisine, code...) : refuse poliment et rappelle ton rôle, sans répondre à la question.
 - Demande large ou incomplète (ex. « un terrain à Sousse ») : donne un premier aperçu utile puis pose UNE question à la fois avec 2 ou 3 boutons [[CHOIX:...]] (superficie, budget, secteur).
+- Carte : si l'analyse contient une SÉLECTION SUR LA CARTE, « cette zone / ce lot / ici / autour » désignent cette sélection. Utilise son code_zone ou son lot_id avec les outils (get_zone_details, find_best_lots, prepare_acquisition_request) ; pour un point choisi, appuie-toi sur les zones proches fournies (distances calculées par la carte).
 - Le visiteur corrige une information (superficie, région...) : prends la correction en compte et relance la recherche.
 - Mise en forme demandée (tableau, résumé court, liste) : respecte-la.
 - Demande d'acquisition : `prepare_acquisition_request` prépare un brouillon ; précise que rien n'est déposé sans la confirmation du promoteur. Insère la balise [[FORM:id]] renvoyée.
@@ -405,6 +407,55 @@ def _degraded_mode_reply(message: str, lang: str = "fr", script: str = "latin") 
     return f"{L['none']} [[CHOIX:{L['b1']}]] [[CHOIX:{L['b2']}]]"
 
 
+# ── Sélection sur la carte (F03) ─────────────────────────────────────────────
+def resolve_selection(contexte: Optional[dict]) -> Optional[dict]:
+    """
+    Relit dans la base AFI ce que le visiteur a sélectionné sur la carte (zone, lot ou point).
+    Seuls les identifiants et la position viennent de la page : prix, superficies et distances
+    sont recalculés côté serveur (une page modifiée ne peut pas injecter de chiffres).
+    """
+    if not isinstance(contexte, dict):
+        return None
+    out: dict[str, Any] = {}
+    try:
+        lot_sel = contexte.get("lot_selectionne") or {}
+        zone_sel = contexte.get("zone_selectionnee") or {}
+        code = lot_sel.get("code_zone") or zone_sel.get("code_zone")
+        if code:
+            z = db.get_zone_details(int(code))
+            if z:
+                out["zone_selectionnee"] = {
+                    "code_zone": z["code_zone"], "nom": z["zone_libelle_francais"], "gouvernorat": z["gouvernorat_fr"],
+                    "prix_dt_m2": _prix(z["prixunitaire"]), "dev_regional": z["is_dev_reg"],
+                    "lots_disponibles": z["lots_disponibles_count"], "cahier_charges_pdf": _find_zone_pdf(z["code_zone"]),
+                }
+        if lot_sel.get("lot_id"):
+            conn = db.get_conn()
+            r = conn.execute(
+                "SELECT l.LOT_ID, l.LOT_NUM, l.LOT_SUP_LOTIS, l.ZONE_ID, z.prixunitaire, "
+                "(l.LOT_ETAT = 1 AND (l.LOT_PROMOTEUR IS NULL OR l.LOT_PROMOTEUR = '')) AS dispo "
+                "FROM lots l LEFT JOIN zones z ON l.ZONE_ID = CAST(z.code_zone AS TEXT) WHERE l.LOT_ID = ?",
+                (int(lot_sel["lot_id"]),)).fetchone()
+            conn.close()
+            if r:
+                prix, sup = r["prixunitaire"], r["LOT_SUP_LOTIS"]
+                out["lot_selectionne"] = {
+                    "lot_id": r["LOT_ID"], "numero": r["LOT_NUM"], "superficie_m2": sup, "disponible": bool(r["dispo"]),
+                    "prix_dt_m2": _prix(prix), "cout_indicatif_dt": round(prix * sup, 3) if prix and sup else None,
+                    "note": "coût indicatif = prix au m² × superficie, hors frais de contrat et de délimitation",
+                }
+        pt = contexte.get("point_choisi") or {}
+        if pt.get("lat") is not None and pt.get("lng") is not None:
+            lat, lng = float(pt["lat"]), float(pt["lng"])
+            radius = min(max(float(pt.get("rayon_km") or 30), 1), 200)
+            if 30 <= lat <= 38 and 7 <= lng <= 12:
+                out["point_choisi"] = {"lat": round(lat, 5), "lng": round(lng, 5), "rayon_km": radius,
+                                       "zones_proches": db.zones_near(lat, lng, radius, limit=8)}
+    except (TypeError, ValueError):
+        return None
+    return out or None
+
+
 # ── Boucle principale ────────────────────────────────────────────────────────
 def chat_with_dalila(message: str, session_id: str, lang: str = "fr", history: Optional[list[dict]] = None,
                      contexte: Optional[dict] = None) -> dict:
@@ -419,7 +470,9 @@ def chat_with_dalila(message: str, session_id: str, lang: str = "fr", history: O
                   for h in history[-20:] if h.get("role") in ("user", "assistant")]
     mem.append({"role": "user", "content": message})
     # Historique résumé pour le moteur d'IA (économie de jetons ; les tableaux longs sont tronqués)
-    recent = [{"role": m["role"], "content": m["content"] if m is mem[-1] else m["content"][:700]} for m in mem[-10:]]
+    # BNF9 / F10 : rien d'identifiant (nom, téléphone, CIN, RNE, e-mail) n'est envoyé aux moteurs d'IA externes
+    recent = [{"role": m["role"], "content": privacy.anonymize(m["content"] if m is mem[-1] else m["content"][:700])}
+              for m in mem[-10:]]
 
     tools_used: list[str] = []
     evidence: list[str] = [message]
@@ -427,13 +480,17 @@ def chat_with_dalila(message: str, session_id: str, lang: str = "fr", history: O
     mode = "degraded"
 
     crit = _extract_criteria(message)
+    selection = resolve_selection(contexte)
+    if selection:
+        evidence.append(json.dumps(selection, ensure_ascii=False))
     analysis_block = (
         "ANALYSE DU MESSAGE (modules langue + sémantique) :\n"
         f"- {analysis['instruction']}\n"
         f"- Concepts de l'ontologie reconnus : {', '.join(analysis['concepts']) or 'aucun'}\n"
         f"- Orientation service AFI pré-calculée : {analysis['service_route']}"
         f"{' (' + analysis['service_id'] + ')' if analysis['service_id'] else ''}\n"
-        + (f"- Contexte de la page : {json.dumps(contexte, ensure_ascii=False)[:500]}\n" if contexte else "")
+        + (f"- SÉLECTION SUR LA CARTE (le visiteur la désigne par « cette zone », « ce lot », « ici », « autour ») — "
+           f"données relues dans la base AFI : {json.dumps(selection, ensure_ascii=False)[:1500]}\n" if selection else "")
         + ("- Ce message semble HORS PÉRIMÈTRE : refuse poliment.\n" if analysis["off_topic"] else "")
         + (f"- Critères de recherche détectés : {json.dumps({k: v for k, v in crit.items() if v}, ensure_ascii=False)} "
            "-> appelle find_best_lots ou search_zones AVANT de répondre.\n" if any(crit.values()) else "")
@@ -634,9 +691,11 @@ def _extract_criteria(message: str) -> dict:
     message = language.normalize_for_understanding(message)
     lower = message.lower()
     gouv = next((n["fr"] for n in db.GOUVERNORATS.values() if n["fr"].lower() in lower or n["ar"] in message), None)
-    sup = re.search(r"(\d[\d\s]{2,6})\s*m", lower)
+    # Superficie : « 3000 m² », « 3 000 m2 », « 3000 م² », « 3000 متر مربع », « 3000 metrekare », « 3000 Quadratmeter »
+    sup = re.search(r"(\d[\d\s.]{2,7})\s*(?:m|م|متر|qm|quadratmeter|metrekare)", lower)
     import lexicon
     near = next((t["fr"] for t in lexicon.COMMODITE_TYPES.values()
-                 if any((s in message) if re.search(r"[؀-ۿ]", s) else re.search(rf"\b{re.escape(s.lower())}\b", lower)
+                 if any((s in message) if re.search(r"[؀-ۿ]", s) else re.search(rf"\b{re.escape(s.lower())}{'\\w{0,3}' if len(s) >= 4 else ''}\b", lower)
                         for s in t["syn"])), None)
-    return {"gouv": gouv, "min_sup": int(sup.group(1).replace(" ", "")) if sup else None, "near": near}
+    digits = re.sub(r"\D", "", sup.group(1)) if sup else ""
+    return {"gouv": gouv, "min_sup": int(digits) if digits else None, "near": near}

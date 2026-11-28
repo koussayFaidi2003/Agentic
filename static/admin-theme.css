@@ -1,0 +1,26 @@
+/* Espace agent AFI — thème clair « Fluent bleu » (fichier séparé de admin.html) */
+:root { --navy: #0b2a5b; --blue: #2563eb; --bg: #f4f7fd; --border: #dbe5f3; --muted: #51607a; --ok: #15803d; --ko: #b91c1c;
+        --grad: linear-gradient(135deg, #1d4ed8, #2563eb 45%, #0ea5e9); }
+body { font-family: 'Inter', 'Segoe UI', sans-serif; color: #0f1f3d; min-height: 100vh;
+       background: radial-gradient(900px 500px at -10% -20%, rgba(14,165,233,.12), transparent 60%),
+                   radial-gradient(800px 600px at 110% 0%, rgba(37,99,235,.12), transparent 60%), var(--bg); }
+header { background: rgba(255,255,255,.85); backdrop-filter: blur(14px); color: #0f1f3d; border-bottom: 1px solid var(--border);
+         box-shadow: 0 2px 8px rgba(15,31,61,.05); position: sticky; top: 0; z-index: 5; }
+header h1 { font-family: 'Space Grotesk', sans-serif; background: linear-gradient(90deg, #0b2a5b, #2563eb); -webkit-background-clip: text; background-clip: text; color: transparent; }
+header input { border: 1px solid var(--border); background: #fff; }
+header a { color: var(--blue); }
+nav { background: transparent; border-bottom: 1px solid var(--border); }
+nav button { background: #fff; color: var(--navy); border: 1px solid var(--border); transition: all .2s; box-shadow: 0 1px 3px rgba(15,31,61,.05); }
+nav button:hover { transform: translateY(-1px); }
+nav button.on { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(37,99,235,.3); }
+section.on { animation: fade .3s ease both; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.btn { background: var(--grad); border-radius: 10px; box-shadow: 0 6px 16px rgba(37,99,235,.25); transition: transform .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn.light { background: #fff; color: var(--blue); border: 1px solid #c7d9f6; box-shadow: none; }
+table { border-radius: 14px; overflow: hidden; box-shadow: 0 2px 10px rgba(15,31,61,.05); }
+th { background: #eef4ff; color: var(--navy); font-family: 'Space Grotesk', sans-serif; }
+tr:hover td { background: #f7faff; }
+.card { border-radius: 14px; box-shadow: 0 4px 16px rgba(29,78,216,.08); background: linear-gradient(135deg, #fff, #f2f7ff); }
+.card .v { font-family: 'Space Grotesk', sans-serif; color: var(--navy); }
+pre { background: #0b1730; color: #bfdbfe; border-radius: 12px; }
+@media (max-width: 700px) { header { flex-direction: column; align-items: stretch; } header input { width: 100%; } section { padding: 10px; } }

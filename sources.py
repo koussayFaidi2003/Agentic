@@ -100,7 +100,7 @@ def _fetch(url: str, timeout: int = 15) -> tuple[str, str]:
     return title, re.sub(r"\s+", " ", text).strip()
 
 
-def refresh_url(url: str) -> dict[str, Any]:
+def refresh_url(url: str, reindex: bool = True, dense: bool = True) -> dict[str, Any]:
     """Relit une URL configurée ; met à jour son contenu et son état."""
     cfg = {s["url"]: s for s in load_config()}
     if url not in cfg:
@@ -136,11 +136,12 @@ def refresh_url(url: str) -> dict[str, Any]:
         )
         conn.commit()
         conn.close()
-        try:
-            import semantic_search
-            semantic_search.index_all(force=False)
-        except Exception:
-            pass
+        if reindex:
+            try:
+                import semantic_search
+                semantic_search.index_all(force=False, dense=dense)
+            except Exception:
+                pass
         return {"ok": True, "url": url, "titre": titre, "chars": len(text), "injections_neutralisees": removed}
     except Exception as e:
         err = f"{type(e).__name__}: {str(e)[:200]}"
@@ -170,7 +171,13 @@ def refresh_all(only_stale: bool = False) -> dict[str, Any]:
                     continue
             except Exception:
                 pass
-        results.append(refresh_url(item["url"]))
+        results.append(refresh_url(item["url"], reindex=True, dense=False))
+    if any(r["ok"] for r in results):
+        try:  # un seul passage d'embeddings denses pour toutes les pages relues
+            import semantic_search
+            semantic_search.index_all(force=False, dense=True)
+        except Exception:
+            pass
     return {"lues": len(results), "succes": sum(r["ok"] for r in results), "echecs": sum(not r["ok"] for r in results),
             "details": results}
 

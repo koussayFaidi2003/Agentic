@@ -161,7 +161,7 @@ def _ensure_table(conn) -> None:
         conn.execute("ALTER TABLE semantic_embeddings ADD COLUMN dense_json TEXT")
 
 
-def index_all(force: bool = False) -> dict[str, int]:
+def index_all(force: bool = False, dense: bool = True) -> dict[str, int]:
     """Indexe les connaissances actives et les extraits de sources."""
     global _INDEX_CACHE
     conn = db.get_conn()
@@ -184,7 +184,7 @@ def index_all(force: bool = False) -> dict[str, int]:
     todo = [d for d in docs if (d[0], d[1], d[2]) not in existing]
     missing_dense = [d for d in docs if (d[0], d[1], d[2]) in existing and not existing[(d[0], d[1], d[2])]]
 
-    dense = dense_embed([d[7] for d in todo], patient=True) if todo else None
+    dense_vecs = dense_embed([d[7] for d in todo], patient=True) if (todo and dense) else None
     for i, d in enumerate(todo):
         vec, concepts = embed_text(d[7])
         conn.execute(
@@ -193,10 +193,10 @@ def index_all(force: bool = False) -> dict[str, int]:
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (d[0], d[1], d[2], d[3], d[4], d[5], d[6], json.dumps(concepts, ensure_ascii=False),
              json.dumps([round(float(x), 5) for x in vec]),
-             json.dumps([round(float(x), 5) for x in dense[i]]) if dense else None),
+             json.dumps([round(float(x), 5) for x in dense_vecs[i]]) if dense_vecs else None),
         )
     # Compléter les vecteurs denses manquants (ex : index créé sans clé Gemini)
-    if missing_dense:
+    if missing_dense and dense:
         dense2 = dense_embed([d[7] for d in missing_dense], patient=True)
         if dense2:
             for d, v in zip(missing_dense, dense2):

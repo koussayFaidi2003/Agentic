@@ -6,6 +6,8 @@
   <title>Dalila — Assistante IA AFI</title>
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <style>
     :root {
       --afi-navy: #0c2340; --afi-blue: #154c8a; --afi-cyan: #00a8cc; --afi-bg: #f4f7fb;
@@ -28,20 +30,54 @@
     .ctl select, select.ctl { color: #fff; }
     select.ctl option { color: #000; }
 
-    .layout { flex: 1; display: grid; grid-template-columns: 300px 1fr; overflow: hidden; }
-    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } aside { display: none; } .brand p { display: none; } }
-    aside { background: var(--card); border-inline-end: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
-    .sidebar-head { padding: 14px; border-bottom: 1px solid var(--border); }
-    .sidebar-head h2 { font-size: 0.92rem; color: var(--afi-navy); margin-bottom: 8px; }
+    /* Chat par défaut ; la carte s'ouvre avec le bouton « Carte » */
+    .layout { flex: 1; display: grid; grid-template-columns: 1fr; overflow: hidden; min-height: 0; }
+    .layout .map-pane { display: none; }
+    .layout.with-map { grid-template-columns: 1fr 430px; }
+    .layout.with-map .map-pane { display: block; }
+    .layout:not(.with-map) main { width: 100%; max-width: 980px; margin: 0 auto; border-inline: 1px solid var(--border); }
+    .ctl.view-toggle.on { background: var(--afi-cyan); border-color: var(--afi-cyan); }
+    @media (max-width: 900px) {
+      .layout.with-map { grid-template-columns: 1fr; }
+      .layout.with-map main { display: none; }   /* téléphone : carte en plein écran */
+      .brand p { display: none; }
+    }
     select, input[type="text"] { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.84rem; outline: none; }
-    .zones-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .zone-card { padding: 10px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: 0.15s; background: #fafcff; }
-    .zone-card:hover, .zone-card.active { border-color: var(--afi-cyan); background: #eef8fc; }
-    .zone-card .title { font-weight: 600; font-size: 0.88rem; color: var(--afi-navy); }
-    .zone-card .meta { font-size: 0.77rem; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; }
-    .badge { display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; margin-top: 4px; }
+    .badge { display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; }
 
-    main { display: flex; flex-direction: column; overflow: hidden; }
+    /* ── Carte ── */
+    .map-pane { position: relative; min-height: 0; border-inline-end: 1px solid var(--border); }
+    #map { position: absolute; inset: 0; z-index: 1; background: #dbe7f0; }
+    .map-tools { position: absolute; top: 10px; inset-inline-start: 54px; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap;
+                 max-width: calc(100% - 70px); }
+    .map-tools select { width: auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+    .map-hint { position: absolute; bottom: 22px; inset-inline-start: 10px; z-index: 5; background: rgba(255,255,255,.92); padding: 6px 10px;
+                border-radius: 8px; font-size: 0.76rem; color: var(--muted); box-shadow: 0 1px 4px rgba(0,0,0,.12); max-width: 70%; }
+    .legend { display: flex; gap: 10px; align-items: center; margin-top: 3px; }
+    .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-inline-end: 3px; }
+    .sel-panel { position: absolute; top: 56px; inset-inline-end: 10px; z-index: 6; width: 320px; max-width: calc(100% - 20px);
+                 max-height: calc(100% - 90px); overflow-y: auto; background: #fff; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.18);
+                 padding: 12px 14px; font-size: 0.84rem; display: none; }
+    .sel-panel h3 { font-size: 0.98rem; color: var(--afi-navy); margin-bottom: 2px; padding-inline-end: 22px; }
+    .sel-panel .sub { color: var(--muted); font-size: 0.78rem; margin-bottom: 8px; }
+    .sel-panel .close { position: absolute; top: 8px; inset-inline-end: 10px; border: none; background: none; font-size: 1.1rem; cursor: pointer; color: var(--muted); }
+    .sel-panel .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 10px; }
+    .sel-panel .fact { background: #f1f5f9; border-radius: 8px; padding: 6px 8px; }
+    .sel-panel .fact b { display: block; font-size: 0.95rem; color: var(--afi-navy); }
+    .sel-panel .fact span { font-size: 0.7rem; color: var(--muted); }
+    .sel-panel .ask { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; }
+    .sel-panel .ask button { text-align: start; border: 1px solid var(--afi-blue); color: var(--afi-blue); background: #fff; border-radius: 10px;
+                             padding: 6px 10px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+    .sel-panel .ask button:hover { background: var(--afi-blue); color: #fff; }
+    .lot-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+    .lot-row { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px;
+               cursor: pointer; font-size: 0.8rem; }
+    .lot-row:hover, .lot-row.active { border-color: #16a34a; background: #f0fdf4; }
+    .lot-row small { color: var(--muted); }
+    .sel-panel h4 { font-size: 0.8rem; color: var(--afi-navy); margin-top: 8px; }
+    .zone-label { background: transparent; border: none; box-shadow: none; font-weight: 700; color: var(--afi-navy); font-size: 0.72rem; }
+
+    main { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
     .quick-prompts { padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--border); display: flex; gap: 8px; overflow-x: auto; }
     .chip { flex-shrink: 0; font-size: 0.78rem; padding: 6px 12px; border-radius: 16px; background: #eef4fb; color: var(--afi-blue);
             border: 1px solid #d0e1f5; cursor: pointer; transition: 0.15s; white-space: nowrap; }
@@ -99,6 +135,9 @@
     footer { font-size: 0.7rem; color: var(--muted); text-align: center; padding: 4px; background: #fff; }
     footer a { color: var(--muted); }
   </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Kufi+Arabic:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/theme.css?v=3" />
 </head>
 <body>
   <header>
@@ -107,20 +146,25 @@
       <div><h1 id="title">Dalila — Assistante IA AFI</h1><p id="subtitle"></p></div>
     </div>
     <div class="controls">
+      <button class="ctl view-toggle" id="viewToggle" onclick="toggleView()" title="Carte des zones et des lots">🗺️ Carte</button>
       <button class="ctl" id="ttsToggle" onclick="toggleTTS()" title="Lecture vocale">🔇</button>
       <button class="ctl" id="convToggle" onclick="toggleConversation()" title="Conversation vocale continue">🗣️</button>
       <select class="ctl" id="langSelect" onchange="setLang(this.value)" aria-label="Langue"></select>
     </div>
   </header>
 
-  <div class="layout">
-    <aside>
-      <div class="sidebar-head">
-        <h2 id="sidebarTitle">Zones industrielles AFI</h2>
-        <select id="gouvFilter" onchange="loadZones()"><option value="" id="allGouv">—</option></select>
+  <div class="layout" id="layout">
+    <section class="map-pane" aria-label="Carte des zones industrielles">
+      <div id="map"></div>
+      <div class="map-tools">
+        <select id="gouvFilter" onchange="flyToGouv(this.value)" aria-label="Gouvernorat"><option value="" id="allGouv">—</option></select>
+        <select id="radiusSel" aria-label="Rayon autour du point">
+          <option value="10">10 km</option><option value="20">20 km</option><option value="30" selected>30 km</option><option value="50">50 km</option>
+        </select>
       </div>
-      <div class="zones-list" id="zonesList"></div>
-    </aside>
+      <div class="sel-panel" id="selPanel"><button class="close" onclick="clearSelection()" aria-label="Fermer">✕</button><div id="selBody"></div></div>
+      <div class="map-hint" id="mapHint"></div>
+    </section>
 
     <main>
       <div class="quick-prompts" id="quickPrompts"></div>
@@ -211,7 +255,7 @@
     T.ly = { ...T.ar, sub: 'دليلة، مستشارتك في الاستثمار الصناعي', ph: 'اكتب ولا احكي في الميكروفون', welcome: 'مرحبا! أنا **دليلة** متاع AFI. احكيلي على مشروعك ولا الورقة اللي تبيها.', q: ['nebbi ardh fi Sfax', 'المصرف يبي ورقة للقرض'] };
 
     let currentLang = 'fr', ttsEnabled = false, conversationMode = false, micConsent = null;
-    let sessionId = null, history = [], activeZone = null, currentAudio = null, recognition = null, mediaRecorder = null;
+    let sessionId = null, history = [], currentAudio = null, recognition = null, mediaRecorder = null;
     let serverStt = false;
     try { sessionId = localStorage.getItem('dalila_session'); micConsent = localStorage.getItem('dalila_mic_consent'); } catch (e) {}
     if (!sessionId) { sessionId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); try { localStorage.setItem('dalila_session', sessionId); } catch (e) {} }
@@ -224,8 +268,10 @@
       document.documentElement.lang = lang === 'tn' ? 'aeb' : lang === 'dz' ? 'arq' : lang === 'ly' ? 'ayl' : lang;
       document.documentElement.dir = rtl ? 'rtl' : 'ltr';
       document.getElementById('subtitle').textContent = t('sub');
-      document.getElementById('sidebarTitle').textContent = t('side');
       document.getElementById('allGouv').textContent = t('all');
+      document.getElementById('mapHint').innerHTML = `${m('hint')}<div class="legend"><span><i style="background:#16a34a"></i>${m('free')}</span><span><i style="background:#94a3b8"></i>${m('taken')}</span><span><i style="background:#0ea5e9;border-radius:50%"></i>${m('devreg')}</span></div>`;
+      updateViewToggle();
+      if (selection) renderSelection();
       document.getElementById('chatInput').placeholder = t('ph');
       document.getElementById('footerTxt').textContent = t('footer');
       const qp = document.getElementById('quickPrompts'); qp.innerHTML = '';
@@ -250,7 +296,8 @@
                       dz: n => `أنا مهتم بـ ${n}: واش الإجراءات والسعر؟`, ly: n => `أنا مهتم بـ ${n}: شن الإجراءات والسعر؟` };
     document.addEventListener('click', (e) => {
       const b = e.target.closest('.tag-btn'); if (!b) return;
-      if (b.dataset.zone) { activeZone = { code_zone: +b.dataset.zone, nom: b.dataset.name }; sendMessage((ZONE_ASK[currentLang] || ZONE_ASK.fr)(`${b.dataset.name} (code ${b.dataset.zone})`)); }
+      if (b.dataset.zone) { selectZone(+b.dataset.zone, { fromChat: true }); sendMessage((ZONE_ASK[currentLang] || ZONE_ASK.fr)(`${b.dataset.name} (code ${b.dataset.zone})`)); }
+      else if (b.dataset.lot && lotLayers[+b.dataset.lot]) { focusLot(+b.dataset.lot); sendMessage((LOT_ASK[currentLang] || LOT_ASK.fr)(`${b.dataset.name} (lot_id ${b.dataset.lot})`)); }
       else if (b.dataset.lot) sendMessage((LOT_ASK[currentLang] || LOT_ASK.fr)(`${b.dataset.name} (lot_id ${b.dataset.lot})`));
       else if (b.dataset.choice) sendMessage(b.dataset.choice);
     });
@@ -347,14 +394,14 @@
       try {
         const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, session_id: sessionId, lang: currentLang, history: history.slice(-20),
-                                 contexte: { page: 'carte_publique', zone_affichee: activeZone } }) });
+                                 contexte: selectionContext() }) });
         const data = await res.json();
         typing.remove();
         if (!res.ok || !data.reply) throw new Error('bad');
         history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
         const tools = data.tools_used && data.tools_used.length ? ` · ${data.tools_used.join(', ')}` : '';
         const msg = appendMessage('bot', data.reply, { logId: data.log_id, lang: data.lang, meta: `${data.lang} · ${data.mode}${tools} · ${data.duree_s}s` });
-        if (data.action && data.action.open_zone) highlightZone(data.action.open_zone);
+        if (data.action && data.action.open_zone && (!selection || selection.code_zone !== data.action.open_zone)) selectZone(data.action.open_zone, { fromChat: true });
         speak(msg, false);
       } catch (e) {
         typing.remove();
@@ -489,28 +536,252 @@
       } catch (e) { appendMessage('bot', t('noMic'), { welcome: true }); }
     }
 
-    // ── Carte des zones (barre latérale) ─────────────────────────────────────
-    async function loadGovernorates() {
-      const data = await (await fetch('/api/governorates')).json();
+    // ── Carte interactive : zones, lots, point choisi ────────────────────────
+    const MT = {
+      fr: { hint: 'Cliquez sur une zone pour voir ses lots, ou n\'importe où sur la carte pour chercher autour.', free: 'Disponible', taken: 'Occupé',
+            lots: 'lots disponibles', price: 'Prix', priceNc: 'non renseigné', surface: 'Superficie', cost: 'Coût indicatif', dist: 'à',
+            near: 'Zones avec lots disponibles dans un rayon de', none: 'Aucune zone avec lots disponibles dans ce rayon.', amen: 'À proximité',
+            devreg: 'Zone de développement régional', freeList: 'Lots disponibles', noPoly: 'sans plan', ask: 'Demander à Dalila', lot: 'Lot', pdf: 'Cahier des charges',
+            qZone: ['Quels lots sont disponibles dans cette zone ?', 'Quelles commodités et quels accès autour de cette zone ?', 'Quels avantages et quelles démarches pour cette zone ?'],
+            qLot: ['Combien coûte ce lot et quelles sont les démarches ?', 'Prépare la demande d\'acquisition pour ce lot'],
+            qPoint: ['Quelles zones ont des lots disponibles autour d\'ici ?', 'Le lot le moins cher d\'au moins 3000 m² autour d\'ici'] },
+      en: { hint: 'Click a zone to see its plots, or anywhere on the map to search around.', free: 'Available', taken: 'Taken',
+            lots: 'available plots', price: 'Price', priceNc: 'not recorded', surface: 'Area', cost: 'Indicative cost', dist: 'at',
+            near: 'Zones with available plots within', none: 'No zone with available plots within this radius.', amen: 'Nearby',
+            devreg: 'Regional development zone', freeList: 'Available plots', noPoly: 'no map', ask: 'Ask Dalila', lot: 'Plot', pdf: 'Specifications',
+            qZone: ['Which plots are available in this zone?', 'What infrastructure and access around this zone?', 'What incentives and procedures for this zone?'],
+            qLot: ['How much does this plot cost and what are the steps?', 'Prepare the purchase application for this plot'],
+            qPoint: ['Which zones have available plots around here?', 'Cheapest plot of at least 3000 m² around here'] },
+      ar: { hint: 'انقر على منطقة لرؤية مقاسمها، أو في أي مكان على الخريطة للبحث حوله.', free: 'متوفر', taken: 'غير متوفر',
+            lots: 'مقاسم متوفرة', price: 'السعر', priceNc: 'غير متوفر', surface: 'المساحة', cost: 'الكلفة التقديرية', dist: 'على بعد',
+            near: 'مناطق بها مقاسم متوفرة في دائرة', none: 'لا توجد منطقة بها مقاسم متوفرة في هذه الدائرة.', amen: 'بالقرب',
+            devreg: 'منطقة تنمية جهوية', freeList: 'المقاسم المتوفرة', noPoly: 'بدون مخطط', ask: 'اسأل دليلة', lot: 'مقسم', pdf: 'كراس الشروط',
+            qZone: ['ما هي المقاسم المتوفرة في هذه المنطقة؟', 'ما هي المرافق والطرقات حول هذه المنطقة؟', 'ما هي الحوافز والإجراءات في هذه المنطقة؟'],
+            qLot: ['كم كلفة هذا المقسم وما هي الإجراءات؟', 'حضّر مطلب اقتناء هذا المقسم'],
+            qPoint: ['ما هي المناطق التي بها مقاسم متوفرة هنا؟', 'أرخص مقسم لا تقل مساحته عن 3000 م² هنا'] },
+      tn: { hint: 'Enzel 3la zone bech tchouf les lots, walla win t7eb fel carte bech nlawej 7dheha.', free: 'Mawjoud', taken: 'Mech mawjoud',
+            lots: 'lots mawjoudin', price: 'Soum', priceNc: 'mouch mawjoud', surface: 'Superficie', cost: 'Taklfa ta9ribiya', dist: '3la',
+            near: 'Zones fihom lots fi dayra', none: 'Ma famma 7atta zone fiha lots fel dayra hethi.', amen: 'El 9rib',
+            devreg: 'Zone tanmiya jihawiya', freeList: 'Les lots el mawjoudin', noPoly: 'bla plan', ask: 'Es2el Dalila', lot: 'Lot', pdf: 'Cahier des charges',
+            qZone: ['Chnowa les lots el mawjoudin fel zone hethi ?', 'Chnowa el mrafe9 elli 9rib mel zone hethi ?', 'Chnowa el min7 w el ijra2et fel zone hethi ?'],
+            qLot: ['9adech yeswa el lot hetha w chnowa el ijra2et ?', 'Hadharli demande d\'acquisition lel lot hetha'],
+            qPoint: ['Chnowa les zones elli fihom lots 9rib men houni ?', 'Arkhes lot akther men 3000 m² 9rib men houni'] },
+      de: { hint: 'Klicken Sie auf ein Gebiet, um seine Grundstücke zu sehen, oder irgendwo auf die Karte, um in der Umgebung zu suchen.', free: 'Verfügbar', taken: 'Vergeben',
+            lots: 'verfügbare Grundstücke', price: 'Preis', priceNc: 'nicht erfasst', surface: 'Fläche', cost: 'Richtkosten', dist: 'in',
+            near: 'Gebiete mit verfügbaren Grundstücken im Umkreis von', none: 'Kein Gebiet mit verfügbaren Grundstücken in diesem Umkreis.', amen: 'In der Nähe',
+            devreg: 'Regionales Entwicklungsgebiet', freeList: 'Verfügbare Grundstücke', noPoly: 'ohne Plan', ask: 'Dalila fragen', lot: 'Grundstück', pdf: 'Lastenheft',
+            qZone: ['Welche Grundstücke sind in diesem Gebiet verfügbar?', 'Welche Infrastruktur gibt es in der Nähe dieses Gebiets?', 'Welche Förderungen und Verfahren gelten hier?'],
+            qLot: ['Was kostet dieses Grundstück und welche Schritte sind nötig?', 'Bereite den Kaufantrag für dieses Grundstück vor'],
+            qPoint: ['Welche Gebiete haben hier verfügbare Grundstücke?', 'Günstigstes Grundstück ab 3000 m² hier in der Nähe'] },
+      tr: { hint: 'Arsalarını görmek için bir bölgeye, çevresinde aramak için haritada herhangi bir yere tıklayın.', free: 'Müsait', taken: 'Dolu',
+            lots: 'müsait arsa', price: 'Fiyat', priceNc: 'kayıtlı değil', surface: 'Alan', cost: 'Tahmini maliyet', dist: '',
+            near: 'Şu yarıçapta müsait arsası olan bölgeler:', none: 'Bu yarıçapta müsait arsası olan bölge yok.', amen: 'Yakınında',
+            devreg: 'Bölgesel kalkınma bölgesi', freeList: 'Müsait arsalar', noPoly: 'plansız', ask: 'Dalila\'ya sor', lot: 'Arsa', pdf: 'Şartname',
+            qZone: ['Bu bölgede hangi arsalar müsait?', 'Bu bölgenin çevresinde hangi altyapı var?', 'Bu bölgede hangi teşvikler ve işlemler var?'],
+            qLot: ['Bu arsanın maliyeti nedir ve işlemler nelerdir?', 'Bu arsa için satın alma başvurusunu hazırla'],
+            qPoint: ['Burada müsait arsası olan bölgeler hangileri?', 'Buraya yakın en ucuz en az 3000 m² arsa'] },
+    };
+    MT.dz = { ...MT.ar }; MT.ly = { ...MT.ar };
+    const m = (k) => (MT[currentLang] || MT.fr)[k] ?? MT.fr[k];
+
+    let map = null, zonesLayer = null, lotsLayer = null, pointLayer = null, lotLayers = {}, zonesData = [], selection = null;
+    const GOUV_VIEW = {};   // gouvernorat -> limites calculées à partir des zones
+
+    function fmt(n) { return n == null ? '—' : Number(n).toLocaleString(currentLang === 'en' ? 'en' : 'fr'); }
+
+    async function initMap() {
+      map = L.map('map', { zoomControl: true, attributionControl: true }).setView([34.2, 9.6], 7);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '© OpenStreetMap · données zones et lots : AFI'
+      }).addTo(map);
+      zonesLayer = L.layerGroup().addTo(map);
+      lotsLayer = L.layerGroup().addTo(map);
+      pointLayer = L.layerGroup().addTo(map);
+      map.on('click', (e) => selectPoint(e.latlng.lat, e.latlng.lng));
+      const data = await (await fetch('/api/map/zones')).json();
+      zonesData = data.zones;
+      drawZones();
       const sel = document.getElementById('gouvFilter');
-      data.forEach(g => { const o = document.createElement('option'); o.value = g.fr; o.textContent = `${g.fr} — ${g.ar}`; sel.appendChild(o); });
+      const seen = new Set();
+      zonesData.forEach(z => {
+        const b = GOUV_VIEW[z.gouvernorat] || (GOUV_VIEW[z.gouvernorat] = L.latLngBounds([]));
+        b.extend([z.lat, z.lng]);
+        if (!seen.has(z.gouvernorat)) { seen.add(z.gouvernorat); }
+      });
+      [...seen].sort().forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); });
+      // Lien direct vers une zone ou un lot (ex. depuis l'application Laravel) : /?zone=930919&lot=6108
+      const qs = new URLSearchParams(location.search);
+      if (qs.get('zone')) { await selectZone(+qs.get('zone'), { fromChat: true }); if (qs.get('lot')) focusLot(+qs.get('lot')); }
     }
-    async function loadZones() {
-      const gouv = document.getElementById('gouvFilter').value;
-      const data = await (await fetch(`/api/zones?available_only=true&limit=40${gouv ? '&gouv=' + encodeURIComponent(gouv) : ''}`)).json();
-      const list = document.getElementById('zonesList'); list.innerHTML = '';
-      data.zones.forEach(z => {
-        const div = document.createElement('div'); div.className = 'zone-card'; div.id = 'zone-' + z.code_zone;
-        div.onclick = () => { activeZone = { code_zone: z.code_zone, nom: z.zone_libelle_francais }; sendMessage((ZONE_ASK[currentLang] || ZONE_ASK.fr)(`${z.zone_libelle_francais} (code ${z.code_zone})`)); };
-        div.innerHTML = `<div class="title"></div><div class="meta"><span>${z.gouvernorat_fr}</span><span><strong>${z.lots_disponibles}</strong> lots · ${z.prixunitaire ? z.prixunitaire + ' DT/m²' : '—'}</span></div>${z.is_dev_reg ? '<span class="badge">Dév. régional</span>' : ''}`;
-        div.querySelector('.title').textContent = currentLang === 'ar' && z.zone_libelle_arabe ? z.zone_libelle_arabe : z.zone_libelle_francais;
-        list.appendChild(div);
+
+    function drawZones() {
+      zonesLayer.clearLayers();
+      zonesData.forEach(z => {
+        const has = z.lots_disponibles > 0;
+        const mk = L.circleMarker([z.lat, z.lng], {
+          radius: has ? Math.min(7 + Math.sqrt(z.lots_disponibles) * 1.6, 20) : 6,
+          color: '#fff', weight: 2, fillColor: has ? (z.dev_regional ? '#0ea5e9' : '#16a34a') : '#94a3b8', fillOpacity: 0.85,
+        });
+        mk.bindTooltip(`<b>${escAttr(currentLang === 'ar' && z.nom_ar ? z.nom_ar : z.nom)}</b><br>${escAttr(z.gouvernorat)} · ${z.lots_disponibles} ${m('lots')}`);
+        mk.on('click', (e) => { L.DomEvent.stopPropagation(e); selectZone(z.code_zone); });
+        mk.addTo(zonesLayer);
       });
     }
-    function highlightZone(code) {
-      document.querySelectorAll('.zone-card.active').forEach(e => e.classList.remove('active'));
-      const el = document.getElementById('zone-' + code); if (el) { el.classList.add('active'); el.scrollIntoView({ block: 'nearest' }); }
+
+    function flyToGouv(g) {
+      if (!g) { map.flyTo([34.2, 9.6], 7); return; }
+      const b = GOUV_VIEW[g]; if (b && b.isValid()) map.flyToBounds(b.pad(0.4), { maxZoom: 11 });
     }
+
+    async function selectZone(code, opts = {}) {
+      if (!map || !mapOpen()) {
+        // Sur téléphone, une zone citée par Dalila ne cache pas le chat : elle s'affichera à l'ouverture de la carte
+        if (opts.fromChat && isMobile()) { pendingZone = code; return; }
+        pendingZone = code; await openMap(); return;
+      }
+      pointLayer.clearLayers(); lotsLayer.clearLayers(); lotLayers = {};
+      const res = await fetch(`/api/map/zones/${code}/lots`); if (!res.ok) return;
+      const d = await res.json();
+      const bounds = L.latLngBounds([]);
+      d.lots.forEach(l => {
+        const free = l.statut === 'disponible';
+        const poly = L.polygon(l.polygone, {
+          color: free ? '#15803d' : '#64748b', weight: free ? 2 : 1, fillColor: free ? '#22c55e' : '#cbd5e1', fillOpacity: free ? 0.55 : 0.35,
+        }).addTo(lotsLayer);
+        poly.bindTooltip(`${m('lot')} ${escAttr(l.numero)} · ${fmt(l.superficie_m2)} m² · ${free ? m('free') : m('taken')}`);
+        poly.on('click', (e) => { L.DomEvent.stopPropagation(e); if (free && l.lot_id) selectLot(d, l); });
+        if (l.lot_id) lotLayers[l.lot_id] = poly;
+        l.polygone.forEach(p => bounds.extend(p));
+      });
+      if (bounds.isValid()) map.flyToBounds(bounds.pad(0.15), { maxZoom: 17 });
+      else if (d.zone.lat) map.flyTo([d.zone.lat, d.zone.lng], 14);
+      selection = { type: 'zone', data: d, code_zone: d.zone.code_zone };
+      renderSelection();
+      if (!opts.fromChat) showMapOnMobile();
+    }
+
+    function selectLot(d, lot) {
+      Object.values(lotLayers).forEach(p => p.setStyle({ weight: p.options.color === '#15803d' ? 2 : 1 }));
+      const p = lotLayers[lot.lot_id]; if (p) p.setStyle({ weight: 4 });
+      selection = { type: 'lot', data: d, lot, code_zone: d.zone.code_zone };
+      renderSelection();
+    }
+    function focusLot(lotId) {
+      if (!selection || !selection.data) return;
+      const lot = selection.data.lots.find(l => l.lot_id === lotId); if (!lot) return;
+      const p = lotLayers[lotId]; if (p) map.flyToBounds(p.getBounds().pad(1.5), { maxZoom: 18 });
+      selectLot(selection.data, lot);
+    }
+
+    async function selectPoint(lat, lng) {
+      const r = +document.getElementById('radiusSel').value || 30;
+      lotsLayer.clearLayers(); lotLayers = {}; pointLayer.clearLayers();
+      L.circle([lat, lng], { radius: r * 1000, color: '#2563eb', weight: 1.5, fillOpacity: 0.07, dashArray: '6 6' }).addTo(pointLayer);
+      L.circleMarker([lat, lng], { radius: 7, color: '#fff', fillColor: '#2563eb', fillOpacity: 1 }).addTo(pointLayer);
+      const d = await (await fetch(`/api/map/near?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&radius_km=${r}`)).json();
+      selection = { type: 'point', lat, lng, radius_km: r, zones: d.zones };
+      renderSelection();
+    }
+
+    function clearSelection() {
+      selection = null; lotsLayer.clearLayers(); pointLayer.clearLayers(); lotLayers = {};
+      document.getElementById('selPanel').style.display = 'none';
+    }
+
+    function askButtons(qs) {
+      return `<div class="ask"><b style="font-size:.76rem;color:var(--muted)">💬 ${m('ask')}</b>${qs.map(q => `<button type="button" data-ask="${escAttr(q)}">${escAttr(q)}</button>`).join('')}</div>`;
+    }
+
+    function renderSelection() {
+      const panel = document.getElementById('selPanel'), body = document.getElementById('selBody');
+      if (!selection) { panel.style.display = 'none'; return; }
+      let html = '';
+      if (selection.type === 'zone' || selection.type === 'lot') {
+        const z = selection.data.zone;
+        const free = selection.data.lots.filter(l => l.statut === 'disponible');
+        const extra = selection.data.lots_disponibles_sans_polygone || [];
+        html += `<h3>📍 ${escAttr(currentLang === 'ar' && z.nom_ar ? z.nom_ar : z.nom)}</h3><div class="sub">${escAttr(z.gouvernorat)} · code ${z.code_zone}${z.dev_regional ? ` · <span class="badge">${m('devreg')}</span>` : ''}</div>`;
+        if (selection.type === 'lot') {
+          const l = selection.lot;
+          html += `<h4>📦 ${m('lot')} ${escAttr(l.numero)}</h4><div class="facts">
+            <div class="fact"><b>${fmt(l.superficie_m2)} m²</b><span>${m('surface')}</span></div>
+            <div class="fact"><b>${l.prix_dt_m2 ? fmt(l.prix_dt_m2) + ' DT/m²' : m('priceNc')}</b><span>${m('price')}</span></div>
+            <div class="fact" style="grid-column:1/3"><b>${l.cout_indicatif_dt ? fmt(l.cout_indicatif_dt) + ' DT' : m('priceNc')}</b><span>${m('cost')}</span></div></div>`;
+          html += askButtons(m('qLot'));
+        } else {
+          html += `<div class="facts"><div class="fact"><b>${z.lots_disponibles}</b><span>${m('lots')}</span></div>
+            <div class="fact"><b>${z.prix_dt_m2 ? fmt(z.prix_dt_m2) + ' DT/m²' : m('priceNc')}</b><span>${m('price')}</span></div></div>`;
+          html += askButtons(m('qZone'));
+        }
+        if (z.commodites && z.commodites.length) html += `<h4>🛣️ ${m('amen')}</h4><div class="sub">${z.commodites.slice(0, 5).map(escAttr).join('<br>')}</div>`;
+        if (z.cahier_charges_pdf) html += `<a class="tag-btn tag-pdf" href="/api/pdf/${encodeURIComponent(z.cahier_charges_pdf)}" target="_blank" rel="noopener">📄 ${m('pdf')}</a>`;
+        if (free.length || extra.length) {
+          html += `<h4>🟩 ${m('freeList')} (${free.length + extra.length})</h4><div class="lot-list">` +
+            free.sort((a, b) => (a.superficie_m2 || 0) - (b.superficie_m2 || 0)).map(l => `<div class="lot-row${selection.lot && selection.lot.lot_id === l.lot_id ? ' active' : ''}" data-lot="${l.lot_id}">
+              <span>${m('lot')} ${escAttr(l.numero)}</span><small>${fmt(l.superficie_m2)} m²${l.cout_indicatif_dt ? ' · ' + fmt(l.cout_indicatif_dt) + ' DT' : ''}</small></div>`).join('') +
+            extra.map(l => `<div class="lot-row" style="cursor:default"><span>${m('lot')} ${escAttr(l.numero)}</span><small>${fmt(l.superficie_m2)} m² · ${m('noPoly')}</small></div>`).join('') + '</div>';
+        }
+      } else {
+        html += `<h3>📌 ${selection.lat.toFixed(4)}, ${selection.lng.toFixed(4)}</h3><div class="sub">${m('near')} ${selection.radius_km} km</div>`;
+        html += selection.zones.length ? askButtons(m('qPoint')) : '';
+        html += selection.zones.length ? '<div class="lot-list">' + selection.zones.map(z => `<div class="lot-row" data-zone="${z.code_zone}">
+            <span>${escAttr(z.nom)} <small>(${escAttr(z.gouvernorat)})</small></span><small>${m('dist')} ${z.distance_km} km · ${z.lots_disponibles} ${m('lots')}</small></div>`).join('') + '</div>'
+          : `<div class="sub">${m('none')}</div>`;
+      }
+      body.innerHTML = html;
+      panel.style.display = 'block';
+    }
+
+    // Clics dans le panneau : poser une question à Dalila, choisir un lot ou une zone
+    document.getElementById('selPanel').addEventListener('click', (e) => {
+      const ask = e.target.closest('[data-ask]');
+      if (ask) { showChatOnMobile(); sendMessage(ask.dataset.ask); return; }
+      const row = e.target.closest('.lot-row');
+      if (row && row.dataset.lot) focusLot(+row.dataset.lot);
+      else if (row && row.dataset.zone) selectZone(+row.dataset.zone);
+    });
+
+    // Contexte transmis à Dalila avec chaque question (F03) : « cette zone », « ce lot », « ici »
+    function selectionContext() {
+      const ctx = { page: 'carte_publique' };
+      if (!selection) return ctx;
+      if (selection.type === 'point') {
+        ctx.point_choisi = { lat: +selection.lat.toFixed(5), lng: +selection.lng.toFixed(5), rayon_km: selection.radius_km,
+          zones_proches: selection.zones.slice(0, 6).map(z => ({ code_zone: z.code_zone, nom: z.nom, distance_km: z.distance_km, lots_disponibles: z.lots_disponibles })) };
+      } else {
+        const z = selection.data.zone;
+        ctx.zone_selectionnee = { code_zone: z.code_zone, nom: z.nom, gouvernorat: z.gouvernorat, lots_disponibles: z.lots_disponibles };
+        if (selection.type === 'lot') {
+          const l = selection.lot;
+          ctx.lot_selectionne = { lot_id: l.lot_id, numero: l.numero, superficie_m2: l.superficie_m2, code_zone: z.code_zone };
+        }
+      }
+      return ctx;
+    }
+
+    // ── Ouverture / fermeture de la carte (bouton « Carte ») ──────────────────
+    let pendingZone = null;
+    const isMobile = () => window.innerWidth <= 700;
+    const mapOpen = () => document.getElementById('layout').classList.contains('with-map');
+    const MAP_BTN = { fr: ['🗺️ Carte', '💬 Dalila'], en: ['🗺️ Map', '💬 Dalila'], ar: ['🗺️ الخريطة', '💬 دليلة'], tn: ['🗺️ Carte', '💬 Dalila'],
+                      dz: ['🗺️ الخريطة', '💬 دليلة'], ly: ['🗺️ الخريطة', '💬 دليلة'], de: ['🗺️ Karte', '💬 Dalila'], tr: ['🗺️ Harita', '💬 Dalila'] };
+    function updateViewToggle() {
+      const b = document.getElementById('viewToggle'); const lbl = MAP_BTN[currentLang] || MAP_BTN.fr;
+      // Ordinateur : bouton allumé quand la carte est ouverte ; téléphone : bascule carte <-> Dalila
+      b.textContent = mapOpen() && isMobile() ? lbl[1] : lbl[0];
+      b.classList.toggle('on', mapOpen() && !isMobile());
+    }
+    async function openMap() {
+      document.getElementById('layout').classList.add('with-map');
+      updateViewToggle();
+      if (!map) await initMap(); else setTimeout(() => map.invalidateSize(), 60);
+      if (pendingZone) { const z = pendingZone; pendingZone = null; selectZone(z, { fromChat: true }); }
+    }
+    function closeMap() { document.getElementById('layout').classList.remove('with-map'); updateViewToggle(); }
+    function toggleView() { mapOpen() ? closeMap() : openMap(); }
+    function showChatOnMobile() { if (isMobile() && mapOpen()) closeMap(); }
+    function showMapOnMobile() {}
+    window.addEventListener('resize', () => { updateViewToggle(); if (map && mapOpen()) map.invalidateSize(); });
 
     // ── Démarrage ────────────────────────────────────────────────────────────
     (async function init() {
@@ -522,7 +793,9 @@
       sel.value = start; setLang(start);
       appendMessage('bot', t('welcome'), { welcome: true });
       try { const c = await (await fetch('/api/config')).json(); serverStt = !!c.stt_serveur_disponible; } catch (e) {}
-      loadGovernorates(); loadZones();
+      updateViewToggle();
+      // Lien direct /?zone=… : la carte s'ouvre d'elle-même
+      if (new URLSearchParams(location.search).get('zone')) openMap();
     })();
   </script>
 </body>

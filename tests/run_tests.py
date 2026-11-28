@@ -29,7 +29,9 @@ warnings.filterwarnings("ignore")
 import evaluation  # noqa: E402
 import language  # noqa: E402
 
-API = "http://127.0.0.1:8000"
+import os
+
+API = os.environ.get("DALILA_API", "http://127.0.0.1:8000")
 
 
 def run_llm_tests(cases: list[dict]) -> dict:

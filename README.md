@@ -21,6 +21,18 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000
 
 Le micro du navigateur exige HTTPS en production. En local, `localhost` est accepté.
 
+## Carte interactive
+
+La page visiteur affiche une carte (Leaflet + OpenStreetMap) des 50 zones publiques de l'AFI (`zone_show = 1` ; `MAP_SHOW_HIDDEN_ZONES=1` pour toutes) :
+
+- **clic sur une zone** : les vrais contours des lots (`lots_kml`) sont dessinés (vert = disponible, gris = occupé) avec la liste des lots disponibles, le prix, les proximités et le cahier des charges ;
+- **clic sur un lot** : superficie, prix au m² et coût indicatif (prix × superficie), lus dans la base ;
+- **clic n'importe où** : zones avec lots disponibles dans un rayon choisi (10 à 50 km), triées par distance ;
+- **questionner Dalila** : la sélection est envoyée avec chaque message. « cette zone », « ce lot », « ici » sont compris, et le serveur relit zone, lot et distances dans la base AFI (aucun chiffre venu de la page) ;
+- **lien direct** : `/?zone=930301&lot=4935` ouvre une zone et un lot.
+
+API : `GET /api/map/zones`, `GET /api/map/zones/{code}/lots`, `GET /api/map/near?lat=&lng=&radius_km=`.
+
 ## Intégration avec l'application Laravel
 
 Dalila est un service Python séparé qui expose une API HTTP, comme l'autorise la section VI.1 du cahier des charges. L'application Laravel appelle :
