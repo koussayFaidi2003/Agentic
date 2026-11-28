@@ -299,6 +299,10 @@ def detect_language(q: str = Query(..., min_length=1)):
 
 
 # ── Voix (BF7, BF8) ──────────────────────────────────────────────────────────
+# Extraits audio déjà synthétisés (texte lu -> mp3), pour ne pas refaire attendre le visiteur
+_TTS_CACHE: dict[tuple[str, str], bytes] = {}
+
+
 @app.post("/api/tts")
 def tts_endpoint(req: TtsRequest):
     """Lecture vocale serveur (gTTS). Dialecte sans voix dédiée : lu en arabe, avec un avis (en-tête X-TTS-Notice)."""
@@ -311,17 +315,23 @@ def tts_endpoint(req: TtsRequest):
     if not text:
         raise HTTPException(status_code=400, detail="Texte vide")
     plan = language.tts_plan(text, req.lang or "fr")
-    buf = io.BytesIO()
-    try:
-        gTTS(text=plan["text"], lang=plan["tts_lang"]).write_to_fp(buf)
-    except Exception as e:
-        # BNF4 : la réponse reste disponible en texte ; la page passe à la voix du navigateur
-        raise HTTPException(status_code=503, detail=f"Synthèse vocale indisponible : {type(e).__name__}")
-    buf.seek(0)
+    key = (plan["tts_lang"], plan["text"])
+    audio = _TTS_CACHE.get(key)
+    if audio is None:
+        buf = io.BytesIO()
+        try:
+            gTTS(text=plan["text"], lang=plan["tts_lang"]).write_to_fp(buf)
+        except Exception as e:
+            # BNF4 : la réponse reste disponible en texte ; la page passe à la voix du navigateur
+            raise HTTPException(status_code=503, detail=f"Synthèse vocale indisponible : {type(e).__name__}")
+        audio = buf.getvalue()
+        if len(_TTS_CACHE) >= 300:   # mémoire bornée : on retire l'extrait le plus ancien
+            _TTS_CACHE.pop(next(iter(_TTS_CACHE)), None)
+        _TTS_CACHE[key] = audio
     headers = {"X-TTS-Lang": plan["tts_lang"]}
     if plan["notice"]:
         headers["X-TTS-Notice"] = quote(plan["notice"])
-    return StreamingResponse(buf, media_type="audio/mpeg", headers=headers)
+    return StreamingResponse(io.BytesIO(audio), media_type="audio/mpeg", headers=headers)
 
 
 @app.post("/api/stt")

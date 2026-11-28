@@ -156,12 +156,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Kufi+Arabic:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/theme.css?v=8" />
+  <link rel="stylesheet" href="/static/avatar.css?v=1" />
+  <script src="/static/avatar.js?v=1"></script>
   <script src="/static/hand_control.js" defer></script>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="brand-avatar-wrap"><img src="/static/dalila.png?v=2" alt="Dalila" /></div>
+      <div class="brand-avatar-wrap"><img src="/static/avatar-basic.webp" alt="Dalila" /></div>
       <div>
         <h1 id="title">Dalila ✨ <span style="font-weight:500;font-size:0.82em;opacity:.85;">· Assistante IA AFI</span></h1>
         <p id="subtitle">Votre alliée intelligente, toujours à vos côtés ✨</p>
@@ -386,7 +388,7 @@
       const wrap = document.getElementById('messages');
       const div = document.createElement('div');
       div.className = `msg ${role}`;
-      const avatar = role === 'bot' ? `<img class="avatar" src="/static/dalila.png?v=2" alt="Dalila" />`
+      const avatar = role === 'bot' ? `<img class="avatar" src="${opts.welcome ? DALILA_FACES.basic : DALILA_FACES.solution}" alt="Dalila" />`
                                     : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">🙂</div>`;
       let html;
       if (role === 'bot') {
@@ -473,7 +475,8 @@
       const input = document.getElementById('chatInput'); const btn = document.getElementById('sendBtn');
       input.value = ''; btn.disabled = true;
       const typing = document.createElement('div'); typing.className = 'typing'; typing.textContent = t('thinking');
-      document.getElementById('messages').appendChild(typing);
+      typing.insertAdjacentHTML('afterbegin', `<img class="avatar" src="${DALILA_FACES.thinking}" alt="" />`);
+      const box = document.getElementById('messages'); box.appendChild(typing); box.scrollTop = box.scrollHeight;
       try {
         const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: text, session_id: sessionId, lang: currentLang, history: history.slice(-20),
@@ -485,6 +488,7 @@
         const tools = data.tools_used && data.tools_used.length ? ` · ${data.tools_used.join(', ')}` : '';
         const msg = appendMessage('bot', data.reply, { logId: data.log_id, lang: data.lang, meta: `${data.lang} · ${data.mode}${tools} · ${data.duree_s}s` });
         if (data.action && data.action.open_zone && (!selection || selection.code_zone !== data.action.open_zone)) selectZone(data.action.open_zone, { fromChat: true });
+        prepareSpeech(msg);
         speak(msg, false);
       } catch (e) {
         typing.remove();
@@ -501,30 +505,107 @@
       document.getElementById('ttsToggle').textContent = ttsEnabled ? '🔊' : '🔇';
       if (!ttsEnabled) stopSpeech();
     }
+    let speechRun = 0;   // numéro de lecture : une lecture arrêtée ne redémarre pas quand son audio arrive
     function stopSpeech() {
+      speechRun++;
       if (currentAudio) { currentAudio.pause(); currentAudio = null; }
       if (window.speechSynthesis) window.speechSynthesis.cancel();
+      DalilaStage.hide();
     }
+    // Texte tel qu'il sera prononcé (sans balises ni Markdown)
+    function speechText(raw) {
+      return (raw || '').replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]*:([^\]]+)\]\]/g, '$1').replace(/\[\[CHOIX:([^\]]*)\]\]/g, '$1. ')
+        .replace(/\[\[FORM:[^\]]*\]\]/g, ' ').replace(/^[\s|:-]+$/gm, ' ').replace(/[#*_`|>]/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, 3000);
+    }
+    // Découpe en phrases : un premier extrait court pour que la voix démarre vite, puis des extraits d'environ 200 caractères
+    function speechChunks(text) {
+      const parts = text.split(/(?<=[.!?؟:;])\s+|\n+/).map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x));
+      const out = [];
+      for (let part of parts) {
+        while (part.length > 200) {
+          let cut = part.lastIndexOf(', ', 200); if (cut < 60) cut = part.lastIndexOf(' ', 200); if (cut < 60) cut = 200;
+          out.push(part.slice(0, cut + 1).trim()); part = part.slice(cut + 1).trim();
+        }
+        const last = out.length - 1, limit = last === 0 ? 100 : 200;
+        if (last >= 0 && out[last].length + part.length + 1 <= limit) out[last] += ' ' + part; else out.push(part);
+      }
+      return out;
+    }
+    const ttsJobs = new Map();   // extrait -> audio en préparation ou prêt
+    function ttsFetch(text, lang) {
+      const key = lang + '|' + text;
+      if (!ttsJobs.has(key)) {
+        const job = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, lang }) })
+          .then(async res => { if (!res.ok) throw new Error('tts'); return { notice: res.headers.get('X-TTS-Notice'), blob: await res.blob() }; });
+        job.catch(() => ttsJobs.delete(key));
+        ttsJobs.set(key, job);
+        if (ttsJobs.size > 60) ttsJobs.delete(ttsJobs.keys().next().value);
+      }
+      return ttsJobs.get(key);
+    }
+    // Prépare le début de la lecture dès que la réponse s'affiche : au clic sur « Écouter », la voix part tout de suite
+    function prepareSpeech(msg) {
+      const c = speechChunks(speechText(msg.dataset.raw));
+      if (c.length) ttsFetch(c[0], msg.dataset.lang || currentLang).catch(() => {});
+    }
+
     async function speak(msg, force) {
       if (!ttsEnabled && !force && !conversationMode) return;
       stopSpeech();
-      const raw = msg.dataset.raw; const lang = msg.dataset.lang || currentLang;
+      const run = speechRun;
+      DalilaStage.prepare(msg);
+      const lang = msg.dataset.lang || currentLang;
       const notice = msg.querySelector('.notice');
-      const done = () => { if (conversationMode) setTimeout(startListening, 400); };
+      const text = speechText(msg.dataset.raw), chunks = speechChunks(text);
+      let finished = false, started = 0, silent = 0, waitingSince = Date.now();
+      const alive = () => !finished && run === speechRun;
+      const done = () => {
+        if (!alive()) return;
+        finished = true; clearInterval(watch);
+        if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        DalilaStage.hide();
+        if (conversationMode) setTimeout(startListening, 400);
+      };
+      const begin = () => { if (alive()) { started = Date.now(); waitingSince = 0; silent = 0; DalilaStage.talk(); } };
+      // Filet de sécurité : dès qu'aucun son ne sort plus (fin, erreur, « fin » jamais signalée par le navigateur), Dalila disparaît
+      const watch = setInterval(() => {
+        if (!alive()) return clearInterval(watch);
+        if (waitingSince) { if (Date.now() - waitingSince > 20000) done(); return; }   // extrait en préparation
+        const sounding = (currentAudio && !currentAudio.paused && !currentAudio.ended) ||
+                         (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending));
+        silent = sounding ? 0 : silent + 1;
+        if (silent >= 2) done();
+      }, 350);
+      if (!chunks.length) return done();
       try {
-        const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: raw, lang }) });
-        if (!res.ok) throw new Error('tts');
-        const n = res.headers.get('X-TTS-Notice');
-        if (n && notice) { notice.textContent = 'ℹ️ ' + decodeURIComponent(n); notice.style.display = 'block'; }
-        const url = URL.createObjectURL(await res.blob());
-        currentAudio = new Audio(url);
-        currentAudio.onended = () => { URL.revokeObjectURL(url); currentAudio = null; done(); };
-        await currentAudio.play();
+        for (let i = 0; i < chunks.length; i++) {
+          const job = ttsFetch(chunks[i], lang);
+          if (i + 1 < chunks.length) ttsFetch(chunks[i + 1], lang).catch(() => {});   // l'extrait suivant se prépare pendant la lecture
+          const { blob, notice: n } = await job;
+          if (!alive()) return;
+          if (i === 0 && n && notice) { notice.textContent = 'ℹ️ ' + decodeURIComponent(n); notice.style.display = 'block'; }
+          const url = URL.createObjectURL(blob);
+          const audio = currentAudio = new Audio(url);
+          try {
+            await new Promise((resolve, reject) => {
+              audio.onplaying = begin; audio.onended = resolve; audio.onerror = reject;
+              audio.onpause = () => { if (alive() && !audio.ended) done(); };   // son interrompu par le navigateur
+              audio.play().catch(reject);
+            });
+          } finally { URL.revokeObjectURL(url); }
+          if (!alive()) return;
+          waitingSince = Date.now();
+        }
+        done();
       } catch (e) {
+        if (!alive()) return;
+        currentAudio = null;
+        if (started || !window.speechSynthesis) return done();
         // Repli : voix du navigateur (la réponse reste toujours disponible en texte)
-        if (!window.speechSynthesis) return done();
-        const clean = raw.replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]*:([^\]]+)\]\]/g, '$1').replace(/\[\[(?:CHOIX|FORM):([^\]]*)\]\]/g, '$1').replace(/[#*_`|>]/g, ' ').slice(0, 800);
-        const u = new SpeechSynthesisUtterance(clean); u.lang = LANGS[lang]?.voice || 'fr-FR'; u.onend = done;
+        const u = new SpeechSynthesisUtterance(text.slice(0, 800)); u.lang = LANGS[lang]?.voice || 'fr-FR';
+        window._dalilaUtterance = u;   // référence gardée : sans elle, certains navigateurs n'envoient jamais « onend »
+        u.onstart = begin;
+        u.onend = u.onerror = done;
         window.speechSynthesis.speak(u);
       }
     }

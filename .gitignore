@@ -14,3 +14,5 @@ data/
 *.mp3
 *.webm
 tests/mesures.json
+# La vidéo de Dalila fait partie de la page
+!static/*.webm
