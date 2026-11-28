@@ -110,14 +110,16 @@ def dense_embed(texts: list[str], task: str = "retrieval_document", patient: boo
     step = 20 if patient else 90
     for i in range(0, len(texts), step):
         batch = [t[:3000] for t in texts[i:i + step]]
-        for attempt in range(6 if patient else 1):
+        for attempt in range(3 if patient else 1):
             try:
-                res = genai.embed_content(model=DENSE_MODEL, content=batch, task_type=task, output_dimensionality=DENSE_DIM)
+                res = genai.embed_content(model=DENSE_MODEL, content=batch, task_type=task, output_dimensionality=DENSE_DIM,
+                                         request_options={"timeout": 30 if patient else 8})
                 break
             except Exception as e:
                 quota = "429" in str(e) or "quota" in str(e).lower()
-                if patient and quota and attempt < 5:
-                    time.sleep(20 * (attempt + 1))
+                if patient and quota and attempt < 2:
+                    print(f"[Dalila embeddings] quota Gemini atteint, nouvel essai dans {15 * (attempt + 1)} s…")
+                    time.sleep(15 * (attempt + 1))
                     continue
                 print(f"[Dalila embeddings] moteur dense indisponible : {type(e).__name__}: {str(e)[:100]}")
                 if not patient:

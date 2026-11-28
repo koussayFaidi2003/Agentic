@@ -9735,7 +9735,7 @@ data:Zone_999999 a afi:ZoneIndustrielle ;
 <http://afi.nat.tn/ontology> a owl:Ontology ;
     rdfs:label "Ontologie AFI Dalila"@fr ;
     rdfs:comment "Ontologie OWL 2 des 9 familles de concepts de l'investissement industriel en Tunisie (AFI), synonymes balisés dans les 8 langues de Dalila."@fr ;
-    owl:versionInfo "2026-11-28T19:10:08" .
+    owl:versionInfo "2026-11-28T19:20:38" .
 
 afi:codeZone a owl:DatatypeProperty ;
     rdfs:range xsd:integer .
