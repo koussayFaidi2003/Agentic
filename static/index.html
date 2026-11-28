@@ -37,10 +37,28 @@
     .layout.with-map .map-pane { display: block; }
     .layout:not(.with-map) main { width: 100%; max-width: 980px; margin: 0 auto; border-inline: 1px solid var(--border); }
     .ctl.view-toggle.on { background: var(--afi-cyan); border-color: var(--afi-cyan); }
+
+    /* Sidebar filtre zones à gauche */
+    .layout.with-sidebar { grid-template-columns: 260px 1fr; }
+    .layout.with-sidebar.with-map { grid-template-columns: 260px 1fr 430px; }
+    .sidebar { background: #fff; border-inline-end: 1px solid var(--border); overflow-y: auto; min-height: 0; display: none; flex-direction: column; }
+    .layout.with-sidebar .sidebar { display: flex; }
+    .sidebar-header { padding: 10px 12px 6px; font-size: 0.78rem; font-weight: 700; color: var(--afi-navy); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border); }
+    .sidebar select { margin: 8px 10px 4px; width: calc(100% - 20px); }
+    .zone-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+    .zone-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; font-size: 0.82rem; transition: background .12s; }
+    .zone-item:hover { background: #f0f9ff; }
+    .zone-item.active { background: #e0f2fe; border-inline-start: 3px solid var(--afi-cyan); }
+    .zone-item .z-name { font-weight: 600; color: var(--afi-navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .zone-item .z-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .zone-item .z-badge { background: #dcfce7; color: #166534; border-radius: 8px; padding: 0 5px; font-size: 0.68rem; font-weight: 600; }
+    .zone-item .z-lots { color: var(--afi-blue); font-weight: 600; }
     @media (max-width: 900px) {
       .layout.with-map { grid-template-columns: 1fr; }
       .layout.with-map main { display: none; }   /* téléphone : carte en plein écran */
       .brand p { display: none; }
+      .layout.with-sidebar { grid-template-columns: 1fr; }
+      .sidebar { display: none !important; }
     }
     select, input[type="text"] { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.84rem; outline: none; }
     .badge { display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; }
@@ -137,23 +155,52 @@
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Kufi+Arabic:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/theme.css?v=3" />
+  <link rel="stylesheet" href="/static/theme.css?v=8" />
+  <script src="/static/hand_control.js" defer></script>
 </head>
 <body>
   <header>
     <div class="brand">
-      <img src="/static/dalila.png" alt="Dalila" />
-      <div><h1 id="title">Dalila — Assistante IA AFI</h1><p id="subtitle"></p></div>
+      <div class="brand-avatar-wrap"><img src="/static/dalila.png?v=2" alt="Dalila" /></div>
+      <div>
+        <h1 id="title">Dalila ✨ <span style="font-weight:500;font-size:0.82em;opacity:.85;">· Assistante IA AFI</span></h1>
+        <p id="subtitle">Votre alliée intelligente, toujours à vos côtés ✨</p>
+      </div>
     </div>
+
+    <div class="header-actions" aria-label="Accès rapides">
+      <button type="button" class="h-pill" onclick="sendMessage('Je cherche un terrain industriel à Sfax')">📍 Créer terrain Sfax</button>
+      <button type="button" class="h-pill" onclick="sendMessage('Donne-moi les détails de la zone Ghriba Sfax (code 930919)')">🔍 Détail zone</button>
+      <button type="button" class="h-pill" onclick="sendMessage('Quelles zones conviennent pour un projet agroalimentaire ou agricole ?')">🌱 Projet agricole</button>
+      <button type="button" class="h-pill" onclick="sendMessage('Quelles sont les aides APII et avantages en zone de développement régional ?')">🧠 Analyse IA</button>
+      <button type="button" class="h-pill" onclick="sendMessage('Quels sont les services officiels de l AFI et les pièces demandées ?')">❓ Aide</button>
+    </div>
+
     <div class="controls">
+      <button class="ctl mobile-drawer-btn" onclick="toggleDrawer('sidebar')" title="Zones industrielles" aria-label="Zones">🏭</button>
+      <button class="ctl mobile-drawer-btn" onclick="toggleDrawer('historySidebar')" title="Historique" aria-label="Historique">🕒</button>
       <button class="ctl view-toggle" id="viewToggle" onclick="toggleView()" title="Carte des zones et des lots">🗺️ Carte</button>
+      <button class="ctl" id="themeToggle" onclick="toggleTheme()" title="Passer en mode jour" aria-label="Mode jour / nuit">☀️</button>
+      <button class="ctl" id="contrastToggle" onclick="toggleContrast()" title="Contraste élevé" aria-label="Contraste élevé">◐</button>
+      <button class="ctl" id="fontDec" onclick="stepFont(-1)" title="Réduire le texte" aria-label="Réduire le texte">A-</button>
+      <button class="ctl" id="fontInc" onclick="stepFont(1)" title="Agrandir le texte" aria-label="Agrandir le texte">A+</button>
+      <button class="ctl" id="dyslexiaToggle" onclick="toggleDyslexia()" title="Lecture facilitée / Dyslexie (Alt+Shift+R)" aria-label="Lecture facilitée">Aa</button>
+      <button class="ctl" id="kbdToggle" onclick="toggleKbdModal(true)" title="Raccourcis clavier d'accessibilité" aria-label="Raccourcis clavier">⌨️</button>
       <button class="ctl" id="ttsToggle" onclick="toggleTTS()" title="Lecture vocale">🔇</button>
       <button class="ctl" id="convToggle" onclick="toggleConversation()" title="Conversation vocale continue">🗣️</button>
       <select class="ctl" id="langSelect" onchange="setLang(this.value)" aria-label="Langue"></select>
     </div>
   </header>
 
-  <div class="layout" id="layout">
+  <div class="layout with-sidebar with-history" id="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Zones industrielles AFI">
+      <div class="sidebar-header" id="sideTitle">Zones industrielles AFI</div>
+      <select id="sideGouvFilter" onchange="loadSidebarZones(this.value)" aria-label="Filtrer par gouvernorat">
+        <option value="" id="sideAllGouv">Tous les gouvernorats</option>
+      </select>
+      <div class="zone-list" id="zoneList"></div>
+    </aside>
+
     <section class="map-pane" aria-label="Carte des zones industrielles">
       <div id="map"></div>
       <div class="map-tools">
@@ -169,13 +216,25 @@
     <main>
       <div class="quick-prompts" id="quickPrompts"></div>
       <div class="messages" id="messages" aria-live="polite"></div>
-      <form class="composer" onsubmit="handleSubmit(event)">
-        <button type="button" class="btn-icon" id="micBtn" onclick="toggleVoice()" title="Micro">🎤</button>
-        <input type="text" id="chatInput" maxlength="500" autocomplete="off" />
-        <button type="submit" class="btn-send" id="sendBtn">➤</button>
-      </form>
+      <div class="composer-wrap">
+        <form class="composer" onsubmit="handleSubmit(event)">
+          <button type="button" class="btn-icon" id="micBtn" onclick="toggleVoice()" title="Micro">🎤</button>
+          <input type="text" id="chatInput" maxlength="500" autocomplete="off" />
+          <button type="submit" class="btn-send" id="sendBtn" aria-label="Envoyer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </form>
+      </div>
       <footer><span id="footerTxt"></span> · <a href="/admin">Espace agent AFI</a></footer>
     </main>
+
+    <aside class="history-sidebar" id="historySidebar" aria-label="Historique des conversations">
+      <div class="history-header">
+        <span id="historyTitle">🕒 Historique</span>
+        <button type="button" class="new-chat-btn" onclick="newConversation()" title="Nouvelle conversation">Nouveau +</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </aside>
   </div>
 
   <div class="modal" id="consentModal" role="dialog" aria-modal="true">
@@ -185,6 +244,24 @@
       <div class="actions">
         <button onclick="answerConsent(false)" id="consentNo"></button>
         <button class="primary" onclick="answerConsent(true)" id="consentYes"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="kbdModal" role="dialog" aria-modal="true" aria-labelledby="kbdTitle" onclick="if(event.target===this)toggleKbdModal(false)">
+    <div class="box kbd-box">
+      <h3 id="kbdTitle">⌨️ Raccourcis clavier d'accessibilité</h3>
+      <ul class="kbd-list">
+        <li><span>Mode Jour / Nuit</span><kbd>Alt + Shift + D</kbd></li>
+        <li><span>Contraste élevé</span><kbd>Alt + Shift + C</kbd></li>
+        <li><span>Lecture facilitée (Dyslexie)</span><kbd>Alt + Shift + R</kbd></li>
+        <li><span>Agrandir / Réduire le texte</span><kbd>Alt + Shift + + / -</kbd></li>
+        <li><span>Aller à la saisie du chat</span><kbd>Alt + Shift + M</kbd></li>
+        <li><span>Activer / couper le micro</span><kbd>Alt + Shift + V</kbd></li>
+        <li><span>Afficher / fermer cette aide</span><kbd>Alt + Shift + H</kbd></li>
+      </ul>
+      <div class="actions">
+        <button class="primary" onclick="toggleKbdModal(false)">Fermer (Échap)</button>
       </div>
     </div>
   </div>
@@ -269,6 +346,9 @@
       document.documentElement.dir = rtl ? 'rtl' : 'ltr';
       document.getElementById('subtitle').textContent = t('sub');
       document.getElementById('allGouv').textContent = t('all');
+      const st = document.getElementById('sideTitle'); if (st) st.textContent = t('side');
+      const sa = document.getElementById('sideAllGouv'); if (sa) sa.textContent = t('all');
+      if (typeof sidebarZones !== 'undefined' && sidebarZones.length) renderSidebarZones(sidebarZones);
       document.getElementById('mapHint').innerHTML = `${m('hint')}<div class="legend"><span><i style="background:#16a34a"></i>${m('free')}</span><span><i style="background:#94a3b8"></i>${m('taken')}</span><span><i style="background:#0ea5e9;border-radius:50%"></i>${m('devreg')}</span></div>`;
       updateViewToggle();
       if (selection) renderSelection();
@@ -306,7 +386,7 @@
       const wrap = document.getElementById('messages');
       const div = document.createElement('div');
       div.className = `msg ${role}`;
-      const avatar = role === 'bot' ? `<img class="avatar" src="/static/dalila.png" alt="Dalila" />`
+      const avatar = role === 'bot' ? `<img class="avatar" src="/static/dalila.png?v=2" alt="Dalila" />`
                                     : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">🙂</div>`;
       let html;
       if (role === 'bot') {
@@ -333,6 +413,9 @@
       wrap.appendChild(div);
       div.querySelectorAll('.form-card').forEach(loadForm);
       wrap.scrollTop = wrap.scrollHeight;
+      if (!opts.welcome && !opts.skipSave) {
+        saveMessageToHistory(role, text, opts);
+      }
       return div;
     }
 
@@ -783,8 +866,233 @@
     function showMapOnMobile() {}
     window.addEventListener('resize', () => { updateViewToggle(); if (map && mapOpen()) map.invalidateSize(); });
 
+    // ── Sidebar gauche : filtre par gouvernorat & liste des zones ────────────
+    var sidebarZones = [];
+    var activeZoneCode = null;
+
+    async function initSidebar() {
+      try {
+        const govs = await (await fetch('/api/governorates')).json();
+        const sel = document.getElementById('sideGouvFilter');
+        if (sel && Array.isArray(govs)) {
+          govs.forEach(g => {
+            const o = document.createElement('option');
+            o.value = g.fr;
+            o.textContent = `${g.fr} — ${g.ar}`;
+            sel.appendChild(o);
+          });
+        }
+        await loadSidebarZones('');
+      } catch (e) {}
+    }
+
+    async function loadSidebarZones(gouv) {
+      const list = document.getElementById('zoneList');
+      if (!list) return;
+      try {
+        const url = '/api/zones?available_only=true&limit=100' + (gouv ? `&gouv=${encodeURIComponent(gouv)}` : '');
+        const data = await (await fetch(url)).json();
+        sidebarZones = data.zones || [];
+        renderSidebarZones(sidebarZones);
+      } catch (e) {
+        list.innerHTML = '';
+      }
+    }
+
+    function renderSidebarZones(zones) {
+      const list = document.getElementById('zoneList');
+      if (!list) return;
+      const isAr = ['ar', 'dz', 'ly'].includes(currentLang);
+      list.innerHTML = '';
+      zones.forEach(z => {
+        const div = document.createElement('div');
+        div.className = 'zone-item' + (activeZoneCode === z.code_zone ? ' active' : '');
+        const name = (isAr && z.zone_libelle_arabe) ? z.zone_libelle_arabe : (z.zone_libelle_francais || z.zone_libelle_arabe || z.code_zone);
+        const gouvName = (isAr && z.gouvernorat_ar) ? z.gouvernorat_ar : (z.gouvernorat_fr || '');
+        const prix = z.prixunitaire ? `${z.prixunitaire} DT/m²` : 'N/C';
+        const dev = z.is_dev_reg ? `<span class="z-badge">${m('devreg')}</span>` : '';
+        div.innerHTML = `<div class="z-name"><span class="z-pin">📍</span><span>${escAttr(name)}</span></div>
+          <div class="z-meta"><span>${escAttr(gouvName)}</span><span class="z-lots">${z.lots_disponibles} ${m('lots')}</span><span>${prix}</span>${dev}</div>`;
+        div.onclick = () => {
+          activeZoneCode = z.code_zone;
+          renderSidebarZones(sidebarZones);
+          const prompt = isAr
+            ? `أعطني تفاصيل المنطقة الصناعية ${name} (الكود ${z.code_zone})`
+            : `Donne-moi les détails de la zone ${z.zone_libelle_francais || name} (code ${z.code_zone})`;
+          sendMessage(prompt);
+          if (map && mapOpen()) selectZone(z.code_zone, { fromChat: true });
+        };
+        list.appendChild(div);
+      });
+    }
+
+    // ── Mode Jour / Nuit (Dark Neon par défaut, html.light pour Jour) ────────
+    function applyTheme(isLight) {
+      document.documentElement.classList.toggle('light', isLight);
+      const btn = document.getElementById('themeToggle');
+      if (btn) {
+        btn.textContent = isLight ? '🌙' : '☀️';
+        btn.classList.toggle('on', isLight);
+        btn.title = isLight ? 'Passer en mode nuit néon' : 'Passer en mode jour';
+      }
+      try { localStorage.setItem('dalila_theme_v2', isLight ? 'light' : 'dark'); } catch (e) {}
+    }
+    function toggleTheme() {
+      applyTheme(!document.documentElement.classList.contains('light'));
+    }
+
+    function toggleDrawer(id) {
+      const other = id === 'sidebar' ? 'historySidebar' : 'sidebar';
+      document.getElementById(other)?.classList.remove('drawer-open');
+      document.getElementById(id)?.classList.toggle('drawer-open');
+    }
+
+    function applyContrast(hc) {
+      document.documentElement.classList.toggle('high-contrast', hc);
+      const btn = document.getElementById('contrastToggle');
+      if (btn) {
+        btn.classList.toggle('on', hc);
+        btn.setAttribute('aria-pressed', hc ? 'true' : 'false');
+      }
+      try { localStorage.setItem('dalila_contrast', hc ? '1' : '0'); } catch (e) {}
+    }
+    function toggleContrast() {
+      applyContrast(!document.documentElement.classList.contains('high-contrast'));
+    }
+
+    const FONT_STEPS = [85, 100, 115, 130, 145];
+    let fontPct = 100;
+    function applyFontPct(pct) {
+      fontPct = FONT_STEPS.includes(pct) ? pct : 100;
+      document.documentElement.style.fontSize = fontPct + '%';
+      const dec = document.getElementById('fontDec');
+      const inc = document.getElementById('fontInc');
+      if (dec) { dec.disabled = fontPct <= FONT_STEPS[0]; dec.classList.toggle('on', fontPct < 100); }
+      if (inc) { inc.disabled = fontPct >= FONT_STEPS[FONT_STEPS.length - 1]; inc.classList.toggle('on', fontPct > 100); }
+      try { localStorage.setItem('dalila_font_pct', String(fontPct)); } catch (e) {}
+    }
+    function stepFont(delta) {
+      const idx = FONT_STEPS.indexOf(fontPct);
+      const next = Math.max(0, Math.min(FONT_STEPS.length - 1, (idx === -1 ? 1 : idx) + delta));
+      applyFontPct(FONT_STEPS[next]);
+    }
+
+    function applyDyslexia(on) {
+      document.documentElement.classList.toggle('dyslexia', on);
+      const btn = document.getElementById('dyslexiaToggle');
+      if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+      try { localStorage.setItem('dalila_dyslexia', on ? '1' : '0'); } catch (e) {}
+    }
+    function toggleDyslexia() {
+      applyDyslexia(!document.documentElement.classList.contains('dyslexia'));
+    }
+
+    function toggleKbdModal(show) {
+      const m = document.getElementById('kbdModal');
+      if (!m) return;
+      const open = show !== undefined ? show : m.style.display !== 'flex';
+      m.style.display = open ? 'flex' : 'none';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { toggleKbdModal(false); return; }
+      if (!(e.altKey && e.shiftKey) || e.ctrlKey || e.metaKey) return;
+      const code = e.code;
+      if (code === 'KeyD') { e.preventDefault(); toggleTheme(); }
+      else if (code === 'KeyC') { e.preventDefault(); toggleContrast(); }
+      else if (code === 'KeyR') { e.preventDefault(); toggleDyslexia(); }
+      else if (code === 'KeyM') { e.preventDefault(); const inp = document.getElementById('chatInput'); if (inp) inp.focus(); }
+      else if (code === 'KeyV') { e.preventDefault(); if (typeof toggleVoice === 'function') toggleVoice(); }
+      else if (code === 'KeyH') { e.preventDefault(); toggleKbdModal(); }
+      else if (code === 'Equal' || code === 'NumpadAdd' || e.key === '+') { e.preventDefault(); stepFont(1); }
+      else if (code === 'Minus' || code === 'NumpadSubtract' || e.key === '-') { e.preventDefault(); stepFont(-1); }
+    });
+
+    // ── Historique des conversations (panneau droit) ─────────────────────────
+    const HIST_KEY = 'dalila_conversations_v1';
+    function loadAllConversations() {
+      try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function saveAllConversations(list) {
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 30))); } catch (e) {}
+    }
+    function saveMessageToHistory(role, text, opts = {}) {
+      const list = loadAllConversations();
+      let conv = list.find(c => c.id === sessionId);
+      if (!conv) {
+        conv = { id: sessionId, title: text.slice(0, 48), lang: currentLang, updatedAt: Date.now(), messages: [] };
+        list.unshift(conv);
+      }
+      if (role === 'user' && conv.messages.filter(m => m.role === 'user').length === 0) {
+        conv.title = text.slice(0, 48);
+      }
+      conv.updatedAt = Date.now();
+      conv.messages.push({ role, text, meta: opts.meta || '', logId: opts.logId || null, lang: opts.lang || currentLang });
+      const ordered = [conv, ...list.filter(c => c.id !== sessionId)];
+      saveAllConversations(ordered);
+      renderHistoryList();
+    }
+    function renderHistoryList() {
+      const box = document.getElementById('historyList');
+      if (!box) return;
+      const list = loadAllConversations();
+      if (!list.length) {
+        box.innerHTML = '<div class="history-empty">Aucune conversation enregistrée.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      list.forEach(c => {
+        const item = document.createElement('div');
+        item.className = 'history-item' + (c.id === sessionId ? ' active' : '');
+        const dt = new Date(c.updatedAt || Date.now());
+        const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        item.innerHTML = `<span class="history-item-icon">💬</span>
+          <div class="history-item-body">
+            <div class="history-item-title">${escAttr(c.title || 'Conversation')}</div>
+            <div class="history-item-meta">${c.messages.length} msg · ${timeStr}</div>
+          </div>
+          <span class="history-item-arrow">›</span>
+          <button type="button" class="history-del" title="Supprimer" aria-label="Supprimer">✕</button>`;
+        item.querySelector('.history-del').onclick = (ev) => { ev.stopPropagation(); deleteConversation(c.id); };
+        item.onclick = () => loadConversation(c.id);
+        box.appendChild(item);
+      });
+    }
+    function loadConversation(id) {
+      const conv = loadAllConversations().find(c => c.id === id);
+      if (!conv) return;
+      stopSpeech();
+      sessionId = conv.id;
+      const wrap = document.getElementById('messages');
+      wrap.innerHTML = '';
+      appendMessage('bot', t('welcome'), { welcome: true });
+      conv.messages.forEach(m => appendMessage(m.role, m.text, { meta: m.meta, logId: m.logId, lang: m.lang, skipSave: true }));
+      renderHistoryList();
+    }
+    function newConversation() {
+      stopSpeech();
+      sessionId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+      const wrap = document.getElementById('messages');
+      wrap.innerHTML = '';
+      appendMessage('bot', t('welcome'), { welcome: true });
+      renderHistoryList();
+    }
+    function deleteConversation(id) {
+      const list = loadAllConversations().filter(c => c.id !== id);
+      saveAllConversations(list);
+      if (id === sessionId) newConversation(); else renderHistoryList();
+    }
+
     // ── Démarrage ────────────────────────────────────────────────────────────
     (async function init() {
+      let savedTheme = null; try { savedTheme = localStorage.getItem('dalila_theme_v2'); } catch (e) {}
+      if (savedTheme === 'light') applyTheme(true);
+      let savedHc = null; try { savedHc = localStorage.getItem('dalila_contrast'); } catch (e) {}
+      if (savedHc === '1') applyContrast(true);
+      let savedFont = null; try { savedFont = parseInt(localStorage.getItem('dalila_font_pct'), 10); } catch (e) {}
+      if (savedFont) applyFontPct(savedFont);
+      let savedDys = null; try { savedDys = localStorage.getItem('dalila_dyslexia'); } catch (e) {}
+      if (savedDys === '1') applyDyslexia(true);
       const sel = document.getElementById('langSelect');
       Object.entries(LANGS).forEach(([code, l]) => { const o = document.createElement('option'); o.value = code; o.textContent = l.name; sel.appendChild(o); });
       let saved = null; try { saved = localStorage.getItem('dalila_lang'); } catch (e) {}
@@ -792,6 +1100,8 @@
       const start = saved && LANGS[saved] ? saved : (LANGS[nav] ? nav : 'fr');
       sel.value = start; setLang(start);
       appendMessage('bot', t('welcome'), { welcome: true });
+      initSidebar();
+      renderHistoryList();
       try { const c = await (await fetch('/api/config')).json(); serverStt = !!c.stt_serveur_disponible; } catch (e) {}
       updateViewToggle();
       // Lien direct /?zone=… : la carte s'ouvre d'elle-même
