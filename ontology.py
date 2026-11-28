@@ -1,163 +1,155 @@
 """
-ontology.py — Ontologie OWL / RDF pour Dalila (BF16).
-Modélise les 9 familles de concepts AFI avec libellés multilingues (FR, AR, EN, Derja/Arabizi)
-et peuple le graphe RDF depuis afi.db. Permet la résolution sémantique de synonymes
-et l'interrogation via SPARQL.
+ontology.py — Ontologie OWL 2 / RDF de Dalila (BF16, BF17, BF20, BNF15, BNF19).
+
+- 9 familles de concepts (section IV.5) déclarées en classes OWL disjointes.
+- Libellés (rdfs:label, skos:prefLabel) et synonymes (skos:altLabel) avec balise de langue
+  BCP 47 pour les 8 langues : fr, en, ar, de, tr, aeb / aeb-Latn (tunisien),
+  arq / arq-Latn (algérien), ayl / ayl-Latn (libyen).
+- Graphe relié aux données AFI : zones, lots, commodités ; les prix, statuts et
+  disponibilités restent lus dans la base AFI, le graphe garde seulement le lien.
+- Relations de conseil (BF20) : secteur -> organisme compétent, secteur -> commodités
+  utiles, zone -> commodités proches.
+- Raisonneur OWL-RL (owlrl) pour vérifier la cohérence (BNF19).
+- Versionnement : chaque reconstruction exporte une version horodatée (BNF15).
 """
 from __future__ import annotations
 
+import datetime as _dt
 import re
-import sqlite3
+import unicodedata
 from pathlib import Path
 from typing import Any, Optional
 
-from rdflib import Graph, Literal, Namespace, RDF, RDFS, OWL, XSD, URIRef
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, OWL, XSD, URIRef, BNode
+from rdflib.collection import Collection
 from rdflib.namespace import SKOS
 
+import config
 import database as db
+import lexicon
 
 AFI = Namespace("http://afi.nat.tn/ontology#")
 DATA = Namespace("http://afi.nat.tn/data/")
 
 ONTOLOGY_TTL = Path(__file__).parent / "dalila_ontology.ttl"
 ONTOLOGY_OWL = Path(__file__).parent / "dalila_ontology.owl"
+VERSIONS_DIR = config.DATA_DIR / "ontology_versions"
 
-# ── 9 Familles de Concepts + Synonymes Multilingues (FR, AR, EN, Derja/Arabizi) ──
+PROXIMITY_KM = 50.0  # seuil de « proche de » pour la relation afi:procheDe
+
+# ── 9 familles de concepts + sous-classes ─────────────────────────────────────
 CONCEPT_DEFINITIONS: list[dict[str, Any]] = [
-    {
-        "id": "Lieu",
-        "labels": {"fr": "Lieu", "ar": "مكان", "en": "Location"},
-        "alt": ["emplacement", "région", "wilaya", "gouvernorat", "adresse", "localisation", "ولاية", "جهة", "موقع", "blassa", "manta9a", "place", "region"],
-        "comment": "Localisation géographique : gouvernorat ou zone industrielle AFI.",
-    },
-    {
-        "id": "Gouvernorat",
-        "parent": "Lieu",
-        "labels": {"fr": "Gouvernorat", "ar": "ولاية", "en": "Governorate"},
-        "alt": ["wilaya", "province", "département", "ولاية", "wileya", "region"],
-        "comment": "Subdivision administrative tunisienne (24 gouvernorats).",
-    },
-    {
-        "id": "ZoneIndustrielle",
-        "parent": "Lieu",
-        "labels": {"fr": "Zone industrielle", "ar": "منطقة صناعية", "en": "Industrial Zone"},
-        "alt": ["zi", "zone", "parc industriel", "pôle", "منطقة صناعية", "حي صناعي", "manta9a sina3iya", "zone afi", "industrial park"],
-        "comment": "Zone industrielle aménagée ou gérée par l'AFI.",
-    },
-    {
-        "id": "Lot",
-        "labels": {"fr": "Lot industriel", "ar": "مقسم صناعي", "en": "Industrial Plot"},
-        "alt": ["terrain", "lot", "parcelle", "plot", "land", "lotissement", "أرض", "مقسم", "قطعة أرض", "9at3a", "kat3a", "ardh", "tarf ardh", "lot disponibles"],
-        "comment": "Parcelle de terrain industriel à acquérir auprès de l'AFI.",
-    },
-    {
-        "id": "SecteurActivite",
-        "labels": {"fr": "Secteur d'activité", "ar": "قطاع النشاط", "en": "Business Sector"},
-        "alt": ["secteur", "activité", "industrie", "branche", "domaine", "filière", "نشاط", "قطاع", "صناعة", "khedma", "sina3a", "sector", "industry", "voisinage"],
-        "comment": "Domaine industriel ou activité économique autorisée dans une zone.",
-    },
-    {
-        "id": "Commodite",
-        "labels": {"fr": "Commodité et infrastructure", "ar": "مرافق وبنية تحتية", "en": "Utility and Proximity"},
-        "alt": ["commodité", "infrastructure", "réseau", "accès", "proximité", "port", "autoroute", "gaz", "électricité", "eau", "fibre", "assainissement", "مرافق", "بنية تحتية", "طريق", "ميناء", "غاز", "كهرباء", "ماء", "utilities", "amenities", "highway"],
-        "comment": "Infrastructure ou point d'accès proche d'une zone industrielle.",
-    },
-    {
-        "id": "Demarche",
-        "labels": {"fr": "Démarche administrative", "ar": "إجراء إداري", "en": "Administrative Procedure"},
-        "alt": ["démarche", "procédure", "étape", "dossier", "pièces", "documents", "formalité", "délai", "affectation", "piquetage", "contrat", "إجراءات", "وثائق", "ملف", "مراحل", "wra9", "ijra2et", "procedure", "steps", "paperwork"],
-        "comment": "Étape ou dossier requis pour l'acquisition ou les services AFI.",
-    },
-    {
-        "id": "Incitation",
-        "labels": {"fr": "Incitation et avantage", "ar": "حوافز وامتيازات", "en": "Incentive and Grant"},
-        "alt": ["incitation", "aide", "subvention", "prime", "avantage", "exonération", "fiscale", "développement régional", "tva", "impôt", "حوافز", "منحة", "امتيازات", "إعفاء جبائي", "تنمية جهوية", "min7a", "aides", "grant", "subsidy", "tax exemption"],
-        "comment": "Aide financière, prime ou exonération fiscale accordée aux investisseurs.",
-    },
-    {
-        "id": "Organisme",
-        "labels": {"fr": "Organisme partenaire", "ar": "هيكل عمومي شريك", "en": "Partner Agency"},
-        "alt": ["organisme", "agence", "institution", "partenaire", "afi", "apii", "apia", "tia", "sicad", "steg", "sonede", "onas", "وكالة", "هيكل", "مؤسسة", "agency", "authority"],
-        "comment": "Institution publique tunisienne impliquée dans l'investissement industriel.",
-    },
-    {
-        "id": "Projet",
-        "labels": {"fr": "Projet d'investissement", "ar": "مشروع استثماري", "en": "Investment Project"},
-        "alt": ["projet", "investissement", "usine", "entreprise", "société", "startup", "unité industrielle", "مشروع", "استثمار", "مصنع", "شركة", "machrou3", "ma3mel", "project", "factory", "investment"],
-        "comment": "Projet industriel porté par un promoteur ou investisseur.",
-    },
-    {
-        "id": "ServiceAFI",
-        "labels": {"fr": "Service de l'AFI", "ar": "خدمة الوكالة العقارية الصناعية", "en": "AFI Service"},
-        "alt": ["service", "prestation", "enchères", "attestation", "mainlevée", "hypothèque", "situation foncière", "acte de précision", "cahier des charges", "خدمة", "شهادة", "رفع يد", "رهن", "مزايدة", "khedma afi", "auction", "certificate"],
-        "comment": "Prestation officielle fournie par l'AFI aux promoteurs.",
-    },
+    {"id": "Lieu", "labels": {"fr": "Lieu", "ar": "مكان", "en": "Location", "de": "Ort", "tr": "Yer"},
+     "comment": "Localisation géographique : gouvernorat ou zone industrielle AFI."},
+    {"id": "Gouvernorat", "parent": "Lieu", "labels": {"fr": "Gouvernorat", "ar": "ولاية", "en": "Governorate", "de": "Gouvernement", "tr": "Vilayet"},
+     "comment": "Subdivision administrative tunisienne (24 gouvernorats)."},
+    {"id": "ZoneIndustrielle", "parent": "Lieu", "labels": {"fr": "Zone industrielle", "ar": "منطقة صناعية", "en": "Industrial zone", "de": "Industriegebiet", "tr": "Sanayi bölgesi"},
+     "comment": "Zone industrielle aménagée ou gérée par l'AFI."},
+    {"id": "Lot", "labels": {"fr": "Lot industriel", "ar": "مقسم صناعي", "en": "Industrial plot", "de": "Industriegrundstück", "tr": "Sanayi arsası"},
+     "comment": "Parcelle de terrain industriel ; prix, statut et disponibilité restent dans la base AFI."},
+    {"id": "SecteurActivite", "labels": {"fr": "Secteur d'activité", "ar": "قطاع النشاط", "en": "Business sector", "de": "Branche", "tr": "Faaliyet sektörü"},
+     "comment": "Domaine industriel ou activité économique."},
+    {"id": "Commodite", "labels": {"fr": "Commodité et proximité", "ar": "مرافق وقرب", "en": "Utility and proximity", "de": "Infrastruktur", "tr": "Altyapı ve yakınlık"},
+     "comment": "Infrastructure ou point d'accès proche d'une zone (port, aéroport, gare, autoroute...)."},
+    {"id": "Demarche", "labels": {"fr": "Démarche administrative", "ar": "إجراء إداري", "en": "Administrative procedure", "de": "Verwaltungsverfahren", "tr": "İdari prosedür"},
+     "comment": "Étape ou dossier requis pour l'acquisition ou un service AFI."},
+    {"id": "Incitation", "labels": {"fr": "Incitation", "ar": "حوافز", "en": "Incentive", "de": "Förderung", "tr": "Teşvik"},
+     "comment": "Aide financière, prime ou exonération accordée aux investisseurs."},
+    {"id": "Organisme", "labels": {"fr": "Organisme", "ar": "هيكل عمومي", "en": "Agency", "de": "Behörde", "tr": "Kurum"},
+     "comment": "Institution publique impliquée dans l'investissement industriel."},
+    {"id": "Projet", "labels": {"fr": "Projet d'investissement", "ar": "مشروع استثماري", "en": "Investment project", "de": "Investitionsprojekt", "tr": "Yatırım projesi"},
+     "comment": "Projet industriel : nature, emplois, investissement, superficie."},
+    {"id": "NatureProjet", "parent": "Projet", "labels": {"fr": "Nature de projet", "ar": "طبيعة المشروع", "en": "Project type", "de": "Projektart", "tr": "Proje türü"},
+     "comment": "Création, extension, relocalisation, projet exportateur."},
+    {"id": "ServiceAFI", "labels": {"fr": "Service de l'AFI", "ar": "خدمة الوكالة العقارية الصناعية", "en": "AFI service", "de": "AFI-Dienstleistung", "tr": "AFI hizmeti"},
+     "comment": "Prestation officielle fournie par l'AFI aux promoteurs."},
+]
+TOP_FAMILIES = ["Lieu", "Lot", "SecteurActivite", "Commodite", "Demarche", "Incitation", "Organisme", "Projet", "ServiceAFI"]
+
+INCITATIONS = [
+    {"id": "PrimeDevRegional", "fr": "Prime / subvention de développement régional (APII), déduite du prix du terrain",
+     "ar": "منحة التنمية الجهوية", "en": "Regional development grant", "managedBy": "APII"},
+    {"id": "AvantagesFiscaux", "fr": "Avantages fiscaux et sociaux du code de l'investissement (détails : TIA / APII)",
+     "ar": "امتيازات جبائية واجتماعية", "en": "Tax and social incentives", "managedBy": "TIA"},
 ]
 
-# Instances de référence (Organismes, Incitations, Démarches, 8 Services AFI)
-CORE_INSTANCES: dict[str, list[dict[str, Any]]] = {
-    "Organisme": [
-        {"id": "AFI", "fr": "Agence Foncière Industrielle (AFI)", "ar": "الوكالة العقارية الصناعية", "en": "Industrial Land Agency (AFI)"},
-        {"id": "APII", "fr": "Agence de Promotion de l'Industrie et de l'Innovation (APII)", "ar": "وكالة النهوض بالصناعة والتجديد", "en": "Agency for the Promotion of Industry and Innovation (APII)"},
-        {"id": "APIA", "fr": "Agence de Promotion des Investissements Agricoles (APIA)", "ar": "وكالة النهوض بالاستثمارات الفلاحية", "en": "Agricultural Investment Promotion Agency (APIA)"},
-        {"id": "TIA", "fr": "Tunisia Investment Authority (TIA)", "ar": "الهيئة التونسية للاستثمار", "en": "Tunisia Investment Authority (TIA)"},
-        {"id": "SICAD", "fr": "Système d'Information et de Communication Administrative à Distance (SICAD)", "ar": "منظومة سيكاد للإجراءات الإدارية", "en": "SICAD Administrative Portal"},
-    ],
-    "Incitation": [
-        {"id": "PrimeAPII_DevReg", "fr": "Prime APII de développement régional (jusqu'à 85% / déduite du prix du terrain)", "ar": "منحة التنمية الجهوية APII", "en": "APII Regional Development Grant", "managedBy": "APII"},
-        {"id": "Exoneration_TVA", "fr": "Exonération de TVA pendant 5 ans", "ar": "إعفاء من الأداء على القيمة المضافة لمدة 5 سنوات", "en": "5-year VAT Exemption", "managedBy": "TIA"},
-        {"id": "Exoneration_IS", "fr": "Exonération d'impôt sur les sociétés (IS) jusqu'à 10 ans", "ar": "إعفاء من الضريبة على الشركات لمدة تصل إلى 10 سنوات", "en": "Corporate Tax Exemption up to 10 years", "managedBy": "TIA"},
-    ],
-    "Demarche": [
-        {"id": "DemandeAffectation", "fr": "Demande de lettre d'affectation", "ar": "طلب رسالة تخصيص", "en": "Allocation Letter Application", "managedBy": "AFI"},
-        {"id": "DepotDossier", "fr": "Dépôt du dossier complet (4 mois en zone dev. rég.)", "ar": "إيداع الملف الكامل", "en": "Full Dossier Submission", "managedBy": "AFI"},
-        {"id": "PaiementPiquetage", "fr": "Paiement du terrain et piquetage", "ar": "دفع ثمن الأرض والتحديد", "en": "Land Payment and Staking", "managedBy": "AFI"},
-        {"id": "ContratCession", "fr": "Signature du contrat de cession notarié", "ar": "إمضاء عقد البيع", "en": "Final Sale Contract Signature", "managedBy": "AFI"},
-    ],
-    "ServiceAFI": [
-        {"id": "AcquisitionLot", "fr": "Acquisition d'un lot industriel", "ar": "اقتناء مقسم صناعي", "en": "Industrial Plot Acquisition", "managedBy": "AFI"},
-        {"id": "VenteEncheres", "fr": "Vente aux enchères publiques", "ar": "البيع بالمزاد العلني", "en": "Public Auction Sale", "managedBy": "AFI"},
-        {"id": "AttestationSituationFonciere", "fr": "Attestation de situation foncière", "ar": "شهادة في الوضعية العقارية", "en": "Land Status Certificate", "managedBy": "AFI"},
-        {"id": "AttestationHypotheque", "fr": "Attestation d'inscription d'hypothèque", "ar": "شهادة ترسيم رهن عقاري", "en": "Mortgage Registration Certificate", "managedBy": "AFI"},
-        {"id": "AttestationMainlevee", "fr": "Attestation de mainlevée", "ar": "شهادة رفع اليد", "en": "Mortgage Release Certificate", "managedBy": "AFI"},
-        {"id": "ActePrecision", "fr": "Acte de précision / contrat final", "ar": "عقد توضيحي / العقد النهائي", "en": "Precision Deed / Final Contract", "managedBy": "AFI"},
-        {"id": "CahierCharges", "fr": "Consultation du cahier des charges", "ar": "الاطلاع على كراس الشروط", "en": "Specifications Consultation", "managedBy": "AFI"},
-        {"id": "SuiviInvestisseur", "fr": "Accompagnement et suivi des investisseurs", "ar": "مرافقة ومتابعة المستثمرين", "en": "Investor Advisory and Follow-up", "managedBy": "AFI"},
-    ],
-}
+DEMARCHES = [
+    {"id": "DemandeAcquisition", "fr": "Demande et confirmation d'acquisition", "ar": "مطلب اقتناء", "en": "Purchase application", "fiche": 16},
+    {"id": "AvisComiteRegional", "fr": "Avis du comité régional de suivi des zones industrielles", "ar": "رأي اللجنة الجهوية", "en": "Regional committee opinion", "fiche": 16},
+    {"id": "LettreAttribution", "fr": "Lettre d'attribution (30 jours pour payer)", "ar": "رسالة إسناد", "en": "Allocation letter", "fiche": 16},
+    {"id": "Delimitation", "fr": "Délimitation topographique du lot", "ar": "تحديد المقسم", "en": "Plot staking", "fiche": 16},
+    {"id": "ContratVente", "fr": "Contrat de vente", "ar": "عقد البيع", "en": "Sale contract", "fiche": 16},
+    {"id": "ActeDefinitif", "fr": "Acte explicatif ou définitif", "ar": "عقد توضيحي أو نهائي", "en": "Final deed", "fiche": 20},
+]
 
 _GRAPH: Optional[Graph] = None
 
 
 def _slug(text: str) -> str:
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", text.strip()).strip("_")
     return cleaned[:60] or "item"
 
 
-def build_ontology(export: bool = True) -> Graph:
-    """Construit le graphe OWL/RDF complet depuis la définition métier et afi.db."""
-    g = Graph()
-    g.bind("afi", AFI)
-    g.bind("data", DATA)
-    g.bind("owl", OWL)
-    g.bind("rdfs", RDFS)
-    g.bind("skos", SKOS)
+_TAG_HINTS = {
+    "de": {"flughafen", "hafen", "bahnhof", "autobahn", "bundesstraße"},
+    "tr": {"havalimanı", "havalimani", "liman", "tren", "istasyon", "otoyol", "karayolu"},
+    "en": {"airport", "seaport", "motorway", "highway", "train", "rail", "railway", "station", "national road"},
+    "aeb-Latn": {"matar", "mina", "marsa", "bor", "sekka", "otoroute", "ayroport", "tran"},
+}
 
-    # Déclaration de l'ontologie
+
+def _guess_tag(term: str) -> str:
+    """Balise de langue d'un synonyme de commodité (BNF19 : tout synonyme est balisé)."""
+    if re.search(r"[؀-ۿ]", term):
+        return "ar"
+    low = term.lower()
+    for tag, words in _TAG_HINTS.items():
+        if low in words:
+            return tag
+    return "fr"
+
+
+def _add_terms(g: Graph, node: URIRef, terms_by_tag: dict[str, list[str]]) -> None:
+    for tag, terms in terms_by_tag.items():
+        for i, t in enumerate(terms):
+            lit = Literal(t, lang=tag)
+            if i == 0:
+                g.add((node, SKOS.prefLabel, lit))
+            g.add((node, SKOS.altLabel, lit))
+
+
+def build_ontology(export: bool = True) -> Graph:
+    """Construit le graphe OWL/RDF complet depuis le lexique métier et afi.db."""
+    import services_afi
+
+    g = Graph()
+    for prefix, ns in (("afi", AFI), ("data", DATA), ("owl", OWL), ("rdfs", RDFS), ("skos", SKOS), ("xsd", XSD)):
+        g.bind(prefix, ns)
+
     onto_uri = URIRef("http://afi.nat.tn/ontology")
+    version = _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     g.add((onto_uri, RDF.type, OWL.Ontology))
     g.add((onto_uri, RDFS.label, Literal("Ontologie AFI Dalila", lang="fr")))
-    g.add((onto_uri, RDFS.comment, Literal("Ontologie OWL/RDF des 9 familles de concepts pour l'investissement industriel en Tunisie (AFI).", lang="fr")))
+    g.add((onto_uri, OWL.versionInfo, Literal(version)))
+    g.add((onto_uri, RDFS.comment, Literal(
+        "Ontologie OWL 2 des 9 familles de concepts de l'investissement industriel en Tunisie (AFI), "
+        "synonymes balisés dans les 8 langues de Dalila.", lang="fr")))
 
-    # Propriétés OWL (Object & Data)
+    # ── Propriétés ────────────────────────────────────────────────────────────
     obj_props = [
         ("locatedIn", "Lieu", "Gouvernorat"),
         ("hasLot", "ZoneIndustrielle", "Lot"),
         ("hasCommodite", "ZoneIndustrielle", "Commodite"),
+        ("procheDe", "ZoneIndustrielle", "Commodite"),
+        ("ofType", "Commodite", "Commodite"),
         ("hostsSecteur", "ZoneIndustrielle", "SecteurActivite"),
         ("eligibleFor", "ZoneIndustrielle", "Incitation"),
         ("managedBy", None, "Organisme"),
-        ("requiresDemarche", None, "Demarche"),
+        ("relevantOrganisme", "SecteurActivite", "Organisme"),
+        ("needsCommodite", "SecteurActivite", "Commodite"),
+        ("requiresDemarche", "ServiceAFI", "Demarche"),
+        ("concernsSecteur", "Projet", "SecteurActivite"),
     ]
     for prop, dom, rng in obj_props:
         p = AFI[prop]
@@ -166,12 +158,13 @@ def build_ontology(export: bool = True) -> Graph:
             g.add((p, RDFS.domain, AFI[dom]))
         if rng:
             g.add((p, RDFS.range, AFI[rng]))
-
-    data_props = ["codeZone", "prixUnitaire", "superficieM2", "isDevReg", "distance", "disponible"]
-    for dp in data_props:
+    for dp, rng in (("codeZone", XSD.integer), ("superficieM2", XSD.float), ("distanceKm", XSD.float),
+                    ("isDevReg", XSD.boolean), ("sourceFiche", XSD.integer), ("emplois", XSD.integer),
+                    ("investissementDT", XSD.decimal), ("lotId", XSD.integer)):
         g.add((AFI[dp], RDF.type, OWL.DatatypeProperty))
+        g.add((AFI[dp], RDFS.range, rng))
 
-    # 1. Classes des 9 familles (+ sous-classes)
+    # ── Classes, libellés, synonymes balisés ─────────────────────────────────
     for cdef in CONCEPT_DEFINITIONS:
         cls = AFI[cdef["id"]]
         g.add((cls, RDF.type, OWL.Class))
@@ -179,220 +172,429 @@ def build_ontology(export: bool = True) -> Graph:
             g.add((cls, RDFS.subClassOf, AFI[cdef["parent"]]))
         for lang_code, lbl in cdef["labels"].items():
             g.add((cls, RDFS.label, Literal(lbl, lang=lang_code)))
-        for alt in cdef["alt"]:
-            g.add((cls, SKOS.altLabel, Literal(alt)))
         g.add((cls, RDFS.comment, Literal(cdef["comment"], lang="fr")))
+        if cdef["id"] in lexicon.CONCEPT_SYNONYMS:
+            _add_terms(g, cls, lexicon.CONCEPT_SYNONYMS[cdef["id"]])
 
-    # 2. Instances de référence
-    for cls_name, items in CORE_INSTANCES.items():
-        for item in items:
-            uri = DATA[f"{cls_name}_{item['id']}"]
-            g.add((uri, RDF.type, AFI[cls_name]))
-            for lang_code in ("fr", "ar", "en"):
-                if item.get(lang_code):
-                    g.add((uri, RDFS.label, Literal(item[lang_code], lang=lang_code)))
-            if item.get("managedBy"):
-                g.add((uri, AFI.managedBy, DATA[f"Organisme_{item['managedBy']}"]))
+    # Les 9 familles sont deux à deux disjointes (permet au raisonneur de détecter une incohérence)
+    disj = BNode()
+    g.add((disj, RDF.type, OWL.AllDisjointClasses))
+    lst = BNode()
+    Collection(g, lst, [AFI[f] for f in TOP_FAMILIES])
+    g.add((disj, OWL.members, lst))
 
-    # 3. Peuplement depuis afi.db
+    # ── Organismes ───────────────────────────────────────────────────────────
+    for o in lexicon.ORGANISMES:
+        uri = DATA[f"Organisme_{o['id']}"]
+        g.add((uri, RDF.type, AFI.Organisme))
+        for lc in ("fr", "ar", "en"):
+            g.add((uri, RDFS.label, Literal(o[lc], lang=lc)))
+        for tag in ("fr", "en", "aeb-Latn"):  # sigle identique dans ces langues
+            g.add((uri, SKOS.altLabel, Literal(o["id"], lang=tag)))
+        g.add((uri, RDFS.seeAlso, URIRef(o["url"])))
+        g.add((uri, RDFS.comment, Literal(o["role"], lang="fr")))
+
+    # ── Types de commodités (port, aéroport, gare, autoroute, route) ─────────
+    for cid, t in lexicon.COMMODITE_TYPES.items():
+        uri = DATA[f"CommType_{t['id']}"]
+        g.add((uri, RDF.type, AFI.Commodite))
+        for lc in ("fr", "en", "ar"):
+            g.add((uri, RDFS.label, Literal(t[lc], lang=lc)))
+        for syn in t["syn"]:
+            g.add((uri, SKOS.altLabel, Literal(syn, lang=_guess_tag(syn))))
+
+    # ── Secteurs + relations de conseil (BF20) ───────────────────────────────
+    for s in lexicon.SECTEURS:
+        uri = DATA[f"Secteur_{s['id']}"]
+        g.add((uri, RDF.type, AFI.SecteurActivite))
+        for lc in ("fr", "en", "ar"):
+            g.add((uri, RDFS.label, Literal(s[lc], lang=lc)))
+        _add_terms(g, uri, s["syn"])
+        g.add((uri, AFI.relevantOrganisme, DATA[f"Organisme_{s['organisme']}"]))
+        for need in s["needs"]:
+            g.add((uri, AFI.needsCommodite, DATA[f"CommType_{need}"]))
+
+    # ── Natures de projet (famille Projet) ───────────────────────────────────
+    for n in lexicon.NATURES_PROJET:
+        uri = DATA[f"NatureProjet_{n['id']}"]
+        g.add((uri, RDF.type, AFI.NatureProjet))
+        for lc in ("fr", "en", "ar"):
+            g.add((uri, RDFS.label, Literal(n[lc], lang=lc)))
+
+    # ── Incitations et démarches ─────────────────────────────────────────────
+    for inc in INCITATIONS:
+        uri = DATA[f"Incitation_{inc['id']}"]
+        g.add((uri, RDF.type, AFI.Incitation))
+        for lc in ("fr", "ar", "en"):
+            g.add((uri, RDFS.label, Literal(inc[lc], lang=lc)))
+        g.add((uri, AFI.managedBy, DATA[f"Organisme_{inc['managedBy']}"]))
+    for d in DEMARCHES:
+        uri = DATA[f"Demarche_{d['id']}"]
+        g.add((uri, RDF.type, AFI.Demarche))
+        for lc in ("fr", "ar", "en"):
+            g.add((uri, RDFS.label, Literal(d[lc], lang=lc)))
+        g.add((uri, AFI.sourceFiche, Literal(d["fiche"], datatype=XSD.integer)))
+        g.add((uri, AFI.managedBy, DATA["Organisme_AFI"]))
+
+    # ── Les 8 services de l'AFI (section IV.6) ───────────────────────────────
+    lang_to_tag = {"fr": "fr", "en": "en", "ar": "ar", "de": "de", "tr": "tr", "tn": "aeb-Latn"}
+    for s in services_afi.AFI_SERVICES:
+        uri = DATA[f"Service_{s['id']}"]
+        g.add((uri, RDF.type, AFI.ServiceAFI))
+        for lc, title in s["titres"].items():
+            g.add((uri, RDFS.label, Literal(title, lang=lang_to_tag.get(lc, lc))))
+        for lc, terms in s["terms"].items():
+            for t in terms:
+                tag = lexicon.LANG_TAGS.get(lc, [lc])
+                tag = tag[-1] if re.search(r"[a-z]", t, re.IGNORECASE) and len(tag) > 1 else tag[0]
+                g.add((uri, SKOS.altLabel, Literal(t, lang=tag)))
+        for fid in s["fiches"]:
+            g.add((uri, AFI.sourceFiche, Literal(fid, datatype=XSD.integer)))
+        g.add((uri, AFI.managedBy, DATA["Organisme_AFI"]))
+        g.add((uri, RDFS.seeAlso, URIRef(services_afi.SOURCE_URL)))
+        if s["id"] == "acquisition_lot":
+            for d in DEMARCHES[:5]:
+                g.add((uri, AFI.requiresDemarche, DATA[f"Demarche_{d['id']}"]))
+        if s["id"] == "acte_precision":
+            g.add((uri, AFI.requiresDemarche, DATA["Demarche_ActeDefinitif"]))
+
+    # ── Gouvernorats ─────────────────────────────────────────────────────────
     for gid, names in db.GOUVERNORATS.items():
         g_uri = DATA[f"Gouv_{gid}"]
         g.add((g_uri, RDF.type, AFI.Gouvernorat))
         g.add((g_uri, RDFS.label, Literal(names["fr"], lang="fr")))
         g.add((g_uri, RDFS.label, Literal(names["ar"], lang="ar")))
 
+    # ── Peuplement depuis afi.db (liens uniquement) ──────────────────────────
     if db.DB_PATH.exists():
         conn = db.get_conn()
         cur = conn.cursor()
-
-        # Zones industrielles
-        zones = cur.execute(
-            "SELECT code_zone, zone_libelle_francais, zone_libelle_arabe, gouv_id, prixunitaire, zone_devReg FROM zones"
-        ).fetchall()
-        for z in zones:
+        for z in cur.execute("SELECT code_zone, zone_libelle_francais, zone_libelle_arabe, gouv_id, zone_devReg FROM zones"):
             z_uri = DATA[f"Zone_{z['code_zone']}"]
             g.add((z_uri, RDF.type, AFI.ZoneIndustrielle))
             g.add((z_uri, AFI.codeZone, Literal(int(z["code_zone"]), datatype=XSD.integer)))
             if z["zone_libelle_francais"]:
-                g.add((z_uri, RDFS.label, Literal(z["zone_libelle_francais"], lang="fr")))
+                g.add((z_uri, RDFS.label, Literal(z["zone_libelle_francais"].strip(), lang="fr")))
             if z["zone_libelle_arabe"]:
-                g.add((z_uri, RDFS.label, Literal(z["zone_libelle_arabe"], lang="ar")))
+                g.add((z_uri, RDFS.label, Literal(z["zone_libelle_arabe"].strip(), lang="ar")))
             if z["gouv_id"]:
                 g.add((z_uri, AFI.locatedIn, DATA[f"Gouv_{z['gouv_id']}"]))
-            if z["prixunitaire"]:
-                g.add((z_uri, AFI.prixUnitaire, Literal(float(z["prixunitaire"]), datatype=XSD.float)))
-            is_dr = bool(z["zone_devReg"])
-            g.add((z_uri, AFI.isDevReg, Literal(is_dr, datatype=XSD.boolean)))
-            if is_dr:
-                g.add((z_uri, AFI.eligibleFor, DATA["Incitation_PrimeAPII_DevReg"]))
-                g.add((z_uri, AFI.eligibleFor, DATA["Incitation_Exoneration_TVA"]))
-                g.add((z_uri, AFI.eligibleFor, DATA["Incitation_Exoneration_IS"]))
+            if z["zone_devReg"]:
+                g.add((z_uri, AFI.eligibleFor, DATA["Incitation_PrimeDevRegional"]))
+            g.add((z_uri, AFI.eligibleFor, DATA["Incitation_AvantagesFiscaux"]))
 
-        # Lots disponibles (échantillon structuré pour ne pas alourdir le graphe)
-        lots = cur.execute(
-            """SELECT LOT_ID, ZONE_ID, LOT_NUM, LOT_SUP_LOTIS
-               FROM lots
-               WHERE LOT_ETAT = 1 AND (LOT_PROMOTEUR IS NULL OR LOT_PROMOTEUR = '')
-               LIMIT 1500"""
-        ).fetchall()
-        for l in lots:
+        # Lots : uniquement le lien zone -> lot (prix, statut, disponibilité restent en base)
+        for l in cur.execute("SELECT LOT_ID, ZONE_ID, LOT_NUM, LOT_SUP_LOTIS FROM lots WHERE LOT_SUP_LOTIS > 0"):
             l_uri = DATA[f"Lot_{l['LOT_ID']}"]
             g.add((l_uri, RDF.type, AFI.Lot))
+            g.add((l_uri, AFI.lotId, Literal(int(l["LOT_ID"]), datatype=XSD.integer)))
             g.add((l_uri, RDFS.label, Literal(f"Lot {l['LOT_NUM']}", lang="fr")))
-            g.add((l_uri, AFI.disponible, Literal(True, datatype=XSD.boolean)))
-            if l["LOT_SUP_LOTIS"]:
-                g.add((l_uri, AFI.superficieM2, Literal(float(l["LOT_SUP_LOTIS"]), datatype=XSD.float)))
+            g.add((l_uri, AFI.superficieM2, Literal(float(l["LOT_SUP_LOTIS"]), datatype=XSD.float)))
             if l["ZONE_ID"]:
                 g.add((DATA[f"Zone_{l['ZONE_ID']}"], AFI.hasLot, l_uri))
 
-        # Commodités
-        comms = cur.execute(
-            "SELECT DISTINCT code_zone, zc_libelle_francais, zc_libelle_arabe FROM zone_commodites WHERE zc_libelle_francais IS NOT NULL"
-        ).fetchall()
-        for c in comms:
-            c_slug = _slug(c["zc_libelle_francais"])
-            c_uri = DATA[f"Comm_{c_slug}"]
+        # Commodités nommées + type + proximité
+        for c in cur.execute(
+            """SELECT code_zone, com_id, TRIM(zc_libelle_francais) AS fr, TRIM(zc_libelle_arabe) AS ar, zc_distance
+               FROM zone_commodites WHERE com_id IN (1,2,3,4,5) AND TRIM(COALESCE(zc_libelle_francais,'')) != ''"""
+        ):
+            t = lexicon.COMMODITE_TYPES[c["com_id"]]
+            c_uri = DATA[f"Comm_{t['id']}_{_slug(c['fr'])}"]
             g.add((c_uri, RDF.type, AFI.Commodite))
-            g.add((c_uri, RDFS.label, Literal(c["zc_libelle_francais"], lang="fr")))
-            if c["zc_libelle_arabe"]:
-                g.add((c_uri, RDFS.label, Literal(c["zc_libelle_arabe"], lang="ar")))
-            if c["code_zone"]:
-                g.add((DATA[f"Zone_{c['code_zone']}"], AFI.hasCommodite, c_uri))
+            g.add((c_uri, RDFS.label, Literal(f"{t['fr']} {c['fr']}", lang="fr")))
+            g.add((c_uri, AFI.ofType, DATA[f"CommType_{t['id']}"]))
+            z_uri = DATA[f"Zone_{c['code_zone']}"]
+            g.add((z_uri, AFI.hasCommodite, c_uri))
+            if c["zc_distance"] is not None and c["zc_distance"] <= PROXIMITY_KM:
+                g.add((z_uri, AFI.procheDe, DATA[f"CommType_{t['id']}"]))
 
-        # Secteurs d'activité déjà implantés (sans noms personnels)
-        secteurs = cur.execute(
-            "SELECT DISTINCT ZONE_ID, LOT_PROJET FROM lots WHERE LOT_PROJET IS NOT NULL AND TRIM(LOT_PROJET) != '' LIMIT 800"
-        ).fetchall()
-        for s in secteurs:
-            s_txt = s["LOT_PROJET"].strip()
-            s_uri = DATA[f"Sect_{_slug(s_txt)}"]
+        # Secteurs déjà implantés (sans nom de promoteur)
+        for s in cur.execute(
+            "SELECT DISTINCT ZONE_ID, TRIM(LOT_PROJET) AS p FROM lots WHERE LOT_PROJET IS NOT NULL AND TRIM(LOT_PROJET) != '' LIMIT 1500"
+        ):
+            s_uri = DATA[f"Sect_{_slug(s['p'])}"]
             g.add((s_uri, RDF.type, AFI.SecteurActivite))
-            g.add((s_uri, RDFS.label, Literal(s_txt, lang="fr")))
+            g.add((s_uri, RDFS.label, Literal(s["p"], lang="fr")))
             if s["ZONE_ID"]:
                 g.add((DATA[f"Zone_{s['ZONE_ID']}"], AFI.hostsSecteur, s_uri))
-
         conn.close()
+
+    _apply_learned_synonyms(g)
 
     if export:
         g.serialize(destination=str(ONTOLOGY_TTL), format="turtle")
         g.serialize(destination=str(ONTOLOGY_OWL), format="xml")
-
+        try:
+            VERSIONS_DIR.mkdir(parents=True, exist_ok=True)
+            g.serialize(destination=str(VERSIONS_DIR / f"dalila_ontology_{version.replace(':', '-')}.ttl"), format="turtle")
+        except Exception:
+            pass
     return g
 
 
+def _apply_learned_synonyms(g: Graph) -> int:
+    """Ajoute au graphe les synonymes publiés par l'apprentissage (non annulés)."""
+    try:
+        conn = db.get_conn()
+        rows = conn.execute(
+            "SELECT term, lang_tag, concept FROM learned_synonyms WHERE status = 'published'"
+        ).fetchall()
+        conn.close()
+    except Exception:
+        return 0
+    for r in rows:
+        node = AFI[r["concept"]] if not r["concept"].startswith("data:") else DATA[r["concept"][5:]]
+        g.add((node, SKOS.altLabel, Literal(r["term"], lang=r["lang_tag"] or None)))
+    return len(rows)
+
+
 def get_graph() -> Graph:
-    """Retourne le graphe RDF en cache (ou le charge/construit)."""
+    """Retourne le graphe RDF en cache (ou le charge / construit)."""
     global _GRAPH
     if _GRAPH is None:
         if ONTOLOGY_TTL.exists():
             g = Graph()
             g.parse(str(ONTOLOGY_TTL), format="turtle")
+            _apply_learned_synonyms(g)
             _GRAPH = g
         else:
             _GRAPH = build_ontology(export=True)
     return _GRAPH
 
 
+def invalidate() -> None:
+    global _GRAPH, _TERM_INDEX
+    _GRAPH = None
+    _TERM_INDEX = None
+
+
+# ── Résolution de concepts (BF17) ─────────────────────────────────────────────
+def _norm(text: str) -> str:
+    text = (text or "").lower()
+    text = "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn" or "؀" <= c <= "ۿ")
+    text = re.sub(r"[أإآ]", "ا", text).replace("ة", "ه").replace("ى", "ي")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+_TERM_INDEX: Optional[list[tuple[str, str, str, str]]] = None  # (terme normalisé, uri, kind, lang)
+
+
+def _term_index() -> list[tuple[str, str, str, str]]:
+    global _TERM_INDEX
+    if _TERM_INDEX is not None:
+        return _TERM_INDEX
+    g = get_graph()
+    idx = []
+    classes = set(g.subjects(RDF.type, OWL.Class))
+    for pred in (RDFS.label, SKOS.altLabel, SKOS.prefLabel):
+        for s, _, lbl in g.triples((None, pred, None)):
+            if not isinstance(s, URIRef):
+                continue
+            us = str(s)
+            if "/data/Lot_" in us or "/data/Sect_" in us or "/data/Comm_" in us:
+                continue
+            t = _norm(str(lbl))
+            if len(t) < 2:
+                continue
+            idx.append((t, us, "class" if s in classes else "instance", getattr(lbl, "language", None) or ""))
+    _TERM_INDEX = idx
+    return idx
+
+
+def _match(hay: str, term: str) -> bool:
+    if re.search(r"[؀-ۿ]", term):
+        return term in hay
+    # Langues à suffixes (turc, allemand...) : « artırma » doit reconnaître « artırmaya »
+    suffix = r"\w{0,5}" if len(term) >= 5 else ""
+    return re.search(rf"(?<![\w]){re.escape(term)}{suffix}(?![\w])", hay) is not None
+
+
 def resolve_concept(term: str) -> list[dict[str, Any]]:
     """
-    Résout un terme multilingue (FR, AR, EN, Derja/Arabizi) vers les classes
-    et instances de l'ontologie AFI (ex: 'terrain', 'plot', 'أرض', '9at3a' -> afi:Lot).
+    Résout un terme ou une question (8 langues, arabizi compris) vers les classes et
+    instances de l'ontologie (ex : 'terrain', 'plot', 'أرض', '9at3a' -> afi:Lot).
     """
-    g = get_graph()
-    q = term.strip().lower()
-    if not q:
+    import language
+
+    raw = (term or "").strip()
+    if not raw:
         return []
+    hay = " " + _norm(language.normalize_for_understanding(raw)) + " "
+    g = get_graph()
+    found: dict[str, dict[str, Any]] = {}
+    for t, uri, kind, lang in _term_index():
+        if not _match(hay, t):
+            continue
+        key = uri
+        if key not in found:
+            node = URIRef(uri)
+            if kind == "class":
+                cid = uri.split("#")[-1]
+                found[key] = {
+                    "kind": "class", "concept": f"afi:{cid}",
+                    "labels": {l.language: str(l) for l in g.objects(node, RDFS.label) if l.language in ("fr", "ar", "en")},
+                    "matched_synonyms": [],
+                }
+            else:
+                types = [str(x).split("#")[-1] for x in g.objects(node, RDF.type) if str(x).startswith(str(AFI))]
+                if not types:
+                    continue
+                found[key] = {
+                    "kind": "instance", "uri": uri.split("/")[-1], "type": types[0],
+                    "label": next((str(l) for l in g.objects(node, RDFS.label) if l.language == "fr"), uri.split("/")[-1]),
+                    "matched_synonyms": [],
+                }
+        syns = found[key]["matched_synonyms"]
+        if len(syns) < 6:
+            syns.append(f"{t}@{lang}" if lang else t)
+    # Une instance implique sa famille (ex : Secteur_Peche -> afi:SecteurActivite)
+    for m in list(found.values()):
+        if m["kind"] == "instance":
+            fam = _family_of(m["type"])
+            key = str(AFI[fam])
+            if key not in found:
+                found[key] = {"kind": "class", "concept": f"afi:{fam}", "labels": {}, "matched_synonyms": [f"via {m['uri']}"]}
+    return list(found.values())
 
-    matches: list[dict[str, Any]] = []
-    seen: set[str] = set()
 
-    # 1. Recherche sur les classes OWL (labels + altLabels)
-    for cls in g.subjects(RDF.type, OWL.Class):
-        cls_id = str(cls).split("#")[-1]
-        labels = [str(l) for l in g.objects(cls, RDFS.label)]
-        alts = [str(a) for a in g.objects(cls, SKOS.altLabel)]
-        all_terms = labels + alts
-        if any(q == t.lower() or q in t.lower() or t.lower() in q for t in all_terms if len(t) >= 2):
-            if cls_id not in seen:
-                seen.add(cls_id)
-                fr_lbl = next((str(l) for l in g.objects(cls, RDFS.label) if l.language == "fr"), cls_id)
-                ar_lbl = next((str(l) for l in g.objects(cls, RDFS.label) if l.language == "ar"), "")
-                en_lbl = next((str(l) for l in g.objects(cls, RDFS.label) if l.language == "en"), "")
-                matches.append({
-                    "kind": "class",
-                    "concept": f"afi:{cls_id}",
-                    "labels": {"fr": fr_lbl, "ar": ar_lbl, "en": en_lbl},
-                    "matched_synonyms": [t for t in alts if q in t.lower() or t.lower() in q][:6],
-                })
-
-    # 2. Recherche sur les instances (Organismes, Services, Incitations, Zones, Commodités)
-    tokens = [w for w in re.split(r"[\s,;.!?'\"]+", q) if len(w) >= 3]
-    for s, _, lbl in g.triples((None, RDFS.label, None)):
-        lbl_str = str(lbl)
-        lbl_low = lbl_str.lower()
-        if q in lbl_low or (tokens and any(tok in lbl_low for tok in tokens)):
-            uri_str = str(s)
-            if "#" in uri_str or uri_str == "http://afi.nat.tn/ontology":
-                continue
-            if uri_str in seen:
-                continue
-            seen.add(uri_str)
-            rdf_types = [str(t).split("#")[-1] for t in g.objects(s, RDF.type) if str(t).startswith(str(AFI))]
-            if not rdf_types or "Lot" in rdf_types:
-                continue
-            matches.append({
-                "kind": "instance",
-                "uri": uri_str.split("/")[-1],
-                "type": rdf_types[0],
-                "label": lbl_str,
-                "lang": lbl.language or "",
-            })
-            if len(matches) >= 15:
-                break
-
-    return matches
+def _family_of(cls: str) -> str:
+    parents = {c["id"]: c.get("parent") for c in CONCEPT_DEFINITIONS}
+    while parents.get(cls):
+        cls = parents[cls]
+    return cls
 
 
 def run_sparql(sparql_query: str) -> list[dict[str, str]]:
-    """Exécute une requête SPARQL SELECT sur l'ontologie AFI."""
+    """Exécute une requête SPARQL 1.1 SELECT sur l'ontologie AFI."""
     g = get_graph()
     res = g.query(sparql_query)
     cols = [str(v) for v in res.vars] if res.vars else []
-    rows = []
-    for row in res:
-        rows.append({cols[i]: str(row[i]) if row[i] is not None else "" for i in range(len(cols))})
-    return rows
+    return [{cols[i]: str(row[i]) if row[i] is not None else "" for i in range(len(cols))} for row in res]
 
 
 def query_ontology(query: str, concept_filter: Optional[str] = None) -> dict[str, Any]:
-    """
-    Point d'entrée sémantique pour l'agent IA :
-    - Résout les concepts/synonymes multilingues
-    - Retourne les relations associées dans l'ontologie (ex: Zone -> Incitation -> Organisme).
-    """
+    """Point d'entrée sémantique pour l'agent : concepts, instances et conseils liés."""
     g = get_graph()
-    tokens = [t for t in re.split(r"[\s,;.!?'\"]+", query.strip()) if len(t) >= 2]
-    resolved_classes: dict[str, dict] = {}
-    resolved_instances: list[dict] = []
-
-    for tok in ([query] + tokens)[:8]:
-        for m in resolve_concept(tok):
-            if m["kind"] == "class":
-                c = m["concept"]
-                if concept_filter and concept_filter.lower() not in c.lower():
-                    continue
-                resolved_classes[c] = m
-            elif len(resolved_instances) < 10:
-                resolved_instances.append(m)
-
-    # Enrichir avec les services/organismes/incitations liés si pertinent
-    stats = {
-        "triples_count": len(g),
-        "classes_count": len(list(g.subjects(RDF.type, OWL.Class))),
-    }
+    matches = resolve_concept(query)
+    classes = [m for m in matches if m["kind"] == "class" and (not concept_filter or concept_filter.lower() in m["concept"].lower())]
+    instances = [m for m in matches if m["kind"] == "instance"][:12]
+    advice = advise_for_project(query) if any(m.get("type") == "SecteurActivite" for m in instances) else None
     return {
         "query": query,
-        "resolved_concepts": list(resolved_classes.values()),
-        "matching_instances": resolved_instances[:10],
-        "ontology_stats": stats,
+        "resolved_concepts": classes,
+        "matching_instances": instances,
+        "conseil_secteur": advice,
+        "ontology_stats": {"triples_count": len(g), "classes_count": len(set(g.subjects(RDF.type, OWL.Class)))},
     }
+
+
+# ── Raisonnement de conseil par SPARQL (BF20) ─────────────────────────────────
+def advise_for_project(text: str, limit_zones: int = 5) -> Optional[dict[str, Any]]:
+    """
+    Relie un projet à son secteur, à l'organisme compétent et aux commodités utiles,
+    puis aux zones proches de ces commodités, avec l'explication du lien.
+    Ex. : projet de pêche -> APIA + zones proches d'un port.
+    """
+    sectors = [m for m in resolve_concept(text) if m["kind"] == "instance" and m["type"] == "SecteurActivite"
+               and m["uri"].startswith("Secteur_")]
+    if not sectors:
+        return None
+    sec_uri = DATA[sectors[0]["uri"]]
+    q = f"""
+    PREFIX afi: <{AFI}> PREFIX rdfs: <{RDFS}>
+    SELECT ?orgLabel ?orgUrl ?typeLabel ?zone ?zoneLabel ?code WHERE {{
+      <{sec_uri}> afi:relevantOrganisme ?org ; afi:needsCommodite ?type .
+      ?org rdfs:label ?orgLabel . FILTER(lang(?orgLabel) = "fr")
+      OPTIONAL {{ ?org rdfs:seeAlso ?orgUrl }}
+      ?type rdfs:label ?typeLabel . FILTER(lang(?typeLabel) = "fr")
+      OPTIONAL {{
+        ?zone afi:procheDe ?type ; rdfs:label ?zoneLabel ; afi:codeZone ?code .
+        FILTER(lang(?zoneLabel) = "fr")
+      }}
+    }}"""
+    rows = run_sparql(q)
+    if not rows:
+        return None
+    org = rows[0]["orgLabel"]
+    types = sorted({r["typeLabel"] for r in rows})
+    zones: dict[str, dict] = {}
+    for r in rows:
+        if r.get("code") and r["code"] not in zones:
+            zones[r["code"]] = {"code_zone": int(r["code"]), "nom": r["zoneLabel"], "proche_de": r["typeLabel"]}
+    # Garder les zones qui ont des lots disponibles (donnée lue en base, pas dans le graphe)
+    ranked = []
+    if zones:
+        conn = db.get_conn()
+        for z in zones.values():
+            n = conn.execute(
+                "SELECT COUNT(*) FROM lots WHERE ZONE_ID = ? AND LOT_ETAT = 1 AND (LOT_PROMOTEUR IS NULL OR LOT_PROMOTEUR = '')",
+                (str(z["code_zone"]),),
+            ).fetchone()[0]
+            if n:
+                z["lots_disponibles"] = n
+                ranked.append(z)
+        conn.close()
+    ranked.sort(key=lambda z: -z["lots_disponibles"])
+    sec = next(s for s in lexicon.SECTEURS if f"Secteur_{s['id']}" == sectors[0]["uri"])
+    return {
+        "secteur": sec["fr"],
+        "organisme": org,
+        "organisme_url": rows[0].get("orgUrl", ""),
+        "commodites_utiles": types,
+        "zones_proposees": ranked[:limit_zones],
+        "explication": (
+            f"Le secteur « {sec['fr']} » relève de {org} (afi:relevantOrganisme) et a besoin de : "
+            f"{', '.join(types)} (afi:needsCommodite). Les zones proposées sont reliées à ces commodités "
+            f"par afi:procheDe (≤ {int(PROXIMITY_KM)} km, distances de la base AFI) et ont des lots disponibles."
+        ),
+        "sparql": " ".join(q.split()),
+    }
+
+
+# ── Contrôle de cohérence (BNF19, BF19) ──────────────────────────────────────
+def check_consistency(g: Optional[Graph] = None) -> dict[str, Any]:
+    """
+    Applique le raisonneur OWL-RL (owlrl) sur la partie terminologique + instances
+    et signale toute incohérence (individu dans deux familles disjointes, owl:Nothing).
+    """
+    import owlrl
+
+    g = g or get_graph()
+    work = Graph()
+    # Le raisonneur porte sur le schéma et les instances de référence (hors 6 000 lots, pour la rapidité)
+    for t in g:
+        s = str(t[0])
+        if "/data/Lot_" in s or "/data/Comm_" in s:
+            continue
+        work.add(t)
+    owlrl.DeductiveClosure(owlrl.OWLRL_Semantics, axiomatic_triples=False, datatype_axioms=False).expand(work)
+    problems = []
+    for s in work.subjects(RDF.type, OWL.Nothing):
+        problems.append(f"{s} est de type owl:Nothing")
+    # Violations de disjonction : un individu typé par deux familles
+    fam_uris = {AFI[f] for f in TOP_FAMILIES}
+    seen: dict[Any, set] = {}
+    for s, _, o in work.triples((None, RDF.type, None)):
+        if o in fam_uris and not isinstance(s, BNode) and (s, RDF.type, OWL.Class) not in work:
+            seen.setdefault(s, set()).add(o)
+    for s, fams in seen.items():
+        if len(fams) > 1:
+            problems.append(f"{s} appartient à des familles disjointes : {', '.join(str(f).split('#')[-1] for f in fams)}")
+    families = {f: len(set(g.subjects(RDF.type, AFI[f]))) +
+                sum(len(set(g.subjects(RDF.type, AFI[c["id"]]))) for c in CONCEPT_DEFINITIONS if c.get("parent") == f)
+                for f in TOP_FAMILIES}
+    return {"consistent": not problems, "problems": problems[:20], "instances_par_famille": families,
+            "triples": len(g)}
+
+
+def check_term_consistency(term: str, concept: str) -> dict[str, Any]:
+    """Teste l'ajout d'un synonyme : le concept existe et l'ajout ne crée pas d'incohérence."""
+    g = get_graph()
+    node = AFI[concept] if (AFI[concept], RDF.type, OWL.Class) in g else DATA[concept]
+    if (node, None, None) not in g:
+        return {"ok": False, "reason": f"Concept inconnu : {concept}"}
+    if re.fullmatch(r"[\d\s.,]+(dt|dinars?|m2|m²|%)?", term.strip().lower()):
+        return {"ok": False, "reason": "Un nombre, un prix ou une surface ne peut pas être un synonyme"}
+    # Le terme ne doit pas déjà désigner une autre famille (ambiguïté)
+    other = [m["concept"] for m in resolve_concept(term) if m["kind"] == "class" and m["concept"] != f"afi:{concept}"]
+    return {"ok": True, "autres_concepts_du_terme": other}

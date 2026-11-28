@@ -4,8 +4,8 @@ Creates missing tables and imports chatbot/lots data directly via Python.
 """
 import sqlite3, re, json, os
 
-SQL_INPUT = r'C:\Users\21692\Pictures\agenticAI\Dalila use case 1\afi.sql'
-DB_OUTPUT = r'C:\Users\21692\Pictures\agenticAI\dalila-app\afi.db'
+SQL_INPUT = os.environ.get('AFI_SQL_PATH', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'afi.sql'))
+DB_OUTPUT = os.environ.get('AFI_DB_PATH', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'afi.db'))
 
 with open(SQL_INPUT, 'r', encoding='utf-8', errors='ignore') as f:
     raw = f.read()

@@ -1,0 +1,910 @@
+{
+  "sources": [
+    {
+      "url": "https://www.apia.com.tn/activites-couvertes-par-le-code.html",
+      "source": "apia",
+      "titre": "Activités couvertes par le code",
+      "actif": true
+    },
+    {
+      "url": "https://www.apia.com.tn/faq.html",
+      "source": "apia",
+      "titre": "FAQ",
+      "actif": true
+    },
+    {
+      "url": "https://www.apia.com.tn/incitations-financieres-2.html",
+      "source": "apia",
+      "titre": "Incitations financières",
+      "actif": true
+    },
+    {
+      "url": "https://www.apia.com.tn/incitations-fiscales-2.html",
+      "source": "apia",
+      "titre": "Incitations fiscales",
+      "actif": true
+    },
+    {
+      "url": "https://www.apia.com.tn/incitations-pour-les-nouveaux-promoteurs.html",
+      "source": "apia",
+      "titre": "Incitations pour les nouveaux promoteurs",
+      "actif": true
+    },
+    {
+      "url": "https://www.tunisieindustrie.nat.tn/fr/FAQ.asp",
+      "source": "apii",
+      "titre": "FAQ - Questions Fréquemment Posées",
+      "actif": true
+    },
+    {
+      "url": "https://www.tunisieindustrie.nat.tn/fr/declaration.asp",
+      "source": "apii",
+      "titre": "Formulaire de déclaration en ligne d'un projet",
+      "actif": true
+    },
+    {
+      "url": "https://www.tunisieindustrie.nat.tn/fr/idee.asp",
+      "source": "apii",
+      "titre": "Idées de projet",
+      "actif": true
+    },
+    {
+      "url": "https://www.tunisieindustrie.nat.tn/fr/incitations.asp",
+      "source": "apii",
+      "titre": "Incitations et avantages",
+      "actif": true
+    },
+    {
+      "url": "https://investintunisia.tn/",
+      "source": "fipa",
+      "titre": "Investir en Tunisie",
+      "actif": true
+    },
+    {
+      "url": "https://investintunisia.tn/raisons/",
+      "source": "fipa",
+      "titre": "Plus d'une raison d'investir en Tunisie",
+      "actif": true
+    },
+    {
+      "url": "https://investintunisia.tn/regions/",
+      "source": "fipa",
+      "titre": "Plus d'une région accueillante en Tunisie",
+      "actif": true
+    },
+    {
+      "url": "https://investintunisia.tn/secteurs/",
+      "source": "fipa",
+      "titre": "Plus d’un secteur porteur en Tunisie",
+      "actif": true
+    },
+    {
+      "url": "https://investintunisia.tn/sollicitez-nous/",
+      "source": "fipa",
+      "titre": "FIPA-Tunisia : votre porte d'accès vers l’excellence",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D1",
+      "source": "sicad",
+      "titre": "Réparation des appareils de téléphones mobiles (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D45",
+      "source": "sicad",
+      "titre": "Importation de bitume",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D48",
+      "source": "sicad",
+      "titre": "Organisation des opérations d’importation des seringues à usage unique",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D49",
+      "source": "sicad",
+      "titre": "Organisation des opérations d’importation des sièges, meubles et leurs parties",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D50",
+      "source": "sicad",
+      "titre": "Organisation des opérations d’importation du clinker, du ciment et de la chaux",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D51",
+      "source": "sicad",
+      "titre": "Organisation des opérations d’importation des pneus et des roues",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D52",
+      "source": "sicad",
+      "titre": "Organisation des opérations d’importation des carreaux céramiques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D53",
+      "source": "sicad",
+      "titre": "Organisation de l'importation des cartes électroniques principales des appareils de télévision",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D54",
+      "source": "sicad",
+      "titre": "Exercice des activités de recyclage et de valorisation des déchets non dangereux (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D55",
+      "source": "sicad",
+      "titre": "Exercice des activités de stockage et de traitement des déchets non dangereux (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5565",
+      "source": "sicad",
+      "titre": "Exercice de l’activité de coiffure (Ar)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5569",
+      "source": "sicad",
+      "titre": "Commerce de distribution des articles électroménagers (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5570",
+      "source": "sicad",
+      "titre": "Commerce de distribution des produits artisanaux tunisiens (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5571",
+      "source": "sicad",
+      "titre": "Commerce de distribution des aliments de bétail (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D56",
+      "source": "sicad",
+      "titre": "Exercice des activités de collecte et de transport des déchets non dangereux (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5642",
+      "source": "sicad",
+      "titre": "Importation des récepteurs de télévisions",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5643",
+      "source": "sicad",
+      "titre": "Importation du papier et cartons kraft et autres papiers et cartons",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5644",
+      "source": "sicad",
+      "titre": "Critères d'agrément des organismes de contrôle technique (Sécurité Industrielle)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5645",
+      "source": "sicad",
+      "titre": "Organisation de l'activité de conditionnement des huiles alimentaires",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5646",
+      "source": "sicad",
+      "titre": "Organisation de l’activité du conditionnement des dattes, fruits et légumes frais",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5647",
+      "source": "sicad",
+      "titre": "Organisation de l'activité des établissements de services énergétiques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5648",
+      "source": "sicad",
+      "titre": "Experts auditeurs de l'utilisation de l'énergie",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5649",
+      "source": "sicad",
+      "titre": "Audit énergétique sur plan",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5650",
+      "source": "sicad",
+      "titre": "ممارسة مهنة تشخيص محركات السيارات",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5651",
+      "source": "sicad",
+      "titre": "Importation du Jet Aviation fuel A1",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5652",
+      "source": "sicad",
+      "titre": "Conditions techniques de raccordement et d’évacuation de l’énergie électrique des installation de cogénération sur le réseau électrique national",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5653",
+      "source": "sicad",
+      "titre": "Cahier des charges-type relatif à la \tproduction et aux montants des travaux de recherche et d'équipement minima devant être réalisés par le titulaire d'une concession d'exploitation de substances minérales classées (mines)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5656",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétiionnaire d'un projet de réalisation des établissements scolaires et d'enseignement (Ar)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5657",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maître de l’ouvrage ou le pétitionnaire d’un projet d’aménagement côtier (non énumérées à l'annexe 1 du décret n°2005-1991 du 11 juillet 2005)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5658",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'un projet de lotissements urbains dont la superficie ne dépassent pas les cinq (05) hectares",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5659",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'un projet de réalisation d'un lac collinaire",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5660",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'un projet d'exploitation d'une carrière traditionnelle",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5661",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité de stockage, de destribution des hydrocarbures ou aux stations de lavage et graissage des véhicules",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5662",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité de stockage de gaz ou de produits chimiques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5663",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'un projet de transport d'énergie",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5664",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une banderie utilisant l'eau pour le lavage des vêtements et des couvertures",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5665",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité d'industrie textile",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5666",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité de trituration d'olive (huilerie)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5667",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité d'extraction des huiles végétales et animales",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5668",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une chaudronnerie, construction de reservoirs et d'autres pieces de tolerie",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5669",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité fabrication de produits para-pharmaceutiques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5670",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité classée d'élevage d'animaux",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5671",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité de fabrication de feculants",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5672",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'un projet d'installation des canaux de transport ou de transfert des eaux",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D5673",
+      "source": "sicad",
+      "titre": "Cahier des charges fixant les mesures environnementales que doit respecter le maitre de l'ouvrage ou le pétitionnaire d'une unité d'emboutissage et de découpage de grosses pièces métalliques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D57",
+      "source": "sicad",
+      "titre": "Déversements des eaux usées autres que domestiques dans le réseau public d'assainissement et ses ouvrages annexes dans les circonscriptions d'intervention de l'office national de l'assainissement (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D64",
+      "source": "sicad",
+      "titre": "Représentant de commerce (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D65",
+      "source": "sicad",
+      "titre": "Concessionnaire (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D66",
+      "source": "sicad",
+      "titre": "Commerce de distribution des articles de librairie et de bureautique (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D67",
+      "source": "sicad",
+      "titre": "Commerce de distribution de volailles et leurs produits (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D68",
+      "source": "sicad",
+      "titre": "Distribution du matériel roulant d'occasion (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D69",
+      "source": "sicad",
+      "titre": "Commerce des ascenseurs et assimilés (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D70",
+      "source": "sicad",
+      "titre": "Mutation de fonds de commerce appartenant à des personnes physiques ou morales n'ayant pas la nationalité tunisienne (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D71",
+      "source": "sicad",
+      "titre": "Commerce de distribution des engrais chimiques à usage agricole (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D72",
+      "source": "sicad",
+      "titre": "Commerce des produits informatiques (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D73",
+      "source": "sicad",
+      "titre": "Commerce de distribution des dattes (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D74",
+      "source": "sicad",
+      "titre": "Réparation ou installation de certaines catégories d'instruments de mesure soumis au contrôle métrologique légale (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D75",
+      "source": "sicad",
+      "titre": "Conseiller en exportation (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D76",
+      "source": "sicad",
+      "titre": "Collecte des peaux brutes (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Cahiers-des-charges_63_4_D77",
+      "source": "sicad",
+      "titre": "Agent immobilier (AR)",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1157",
+      "source": "sicad",
+      "titre": "Commerce de distribution des volailes et de ses produits",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1219",
+      "source": "sicad",
+      "titre": "Autorisation pour l'exercice d'une activité de gestion de déchets dangereux",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1230",
+      "source": "sicad",
+      "titre": "Octroi d' autorisation de mise à la consommation",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1235",
+      "source": "sicad",
+      "titre": "Commerce de distribution des dattes",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1239",
+      "source": "sicad",
+      "titre": "Autorisation pour l'exportation de déchets dangereux et leur mouvements transfrontières",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1240",
+      "source": "sicad",
+      "titre": "Débouchage externe",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1244",
+      "source": "sicad",
+      "titre": "Commerce de distribution de matériel roulant d'occasion",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1245",
+      "source": "sicad",
+      "titre": "Agent  immobilier",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1251",
+      "source": "sicad",
+      "titre": "Délivrance du  certificat de contrôle technique à l'exportation",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1253",
+      "source": "sicad",
+      "titre": "Délivrance d' attestation de dépôt de déclaration d'une société de commerce international",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1254",
+      "source": "sicad",
+      "titre": "Concessionnaire",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1255",
+      "source": "sicad",
+      "titre": "Représentant de commerce",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1256",
+      "source": "sicad",
+      "titre": "Mutation de fonds de commerce appartenant à des personnes physiques ou morales n'ayant pas la nationalité tunisienne",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1263",
+      "source": "sicad",
+      "titre": "Procès-Verbal d'agréage des stations de conditionnement des fruits et légumes frais",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1265",
+      "source": "sicad",
+      "titre": "Octroi de décision pour l'obtention des avantages et indemnités du fonds de promotion des exportations",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1266",
+      "source": "sicad",
+      "titre": "Délivrance d'attestation pour faciliter les formalités d'obtention de visa de voyage",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1267",
+      "source": "sicad",
+      "titre": "Délivrance d'attestation d'exposant",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1269",
+      "source": "sicad",
+      "titre": "Commerce des ascenseurs et assimilés",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1270",
+      "source": "sicad",
+      "titre": "Commerce des produits informatiques",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1276",
+      "source": "sicad",
+      "titre": "Octroi d'autorisation de commerce extérieur",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1277",
+      "source": "sicad",
+      "titre": "Délivrance du  certificat de contrôle de la qualité à l'exportation",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1308",
+      "source": "sicad",
+      "titre": "Commerce de distribution des articles électroménagers",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1345",
+      "source": "sicad",
+      "titre": "Octroi de la carte de commerçant étranger",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1346",
+      "source": "sicad",
+      "titre": "Renouvellement de la carte de commerçant étranger",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1352",
+      "source": "sicad",
+      "titre": "Autorisation d'exercice du commerce des boissons alcoolisées à emporter",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1354",
+      "source": "sicad",
+      "titre": "Avis sur l'étude technique de dépollution",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1356",
+      "source": "sicad",
+      "titre": "Changement ou extension du domaine d'activité de la carte de commerçant étranger",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1367",
+      "source": "sicad",
+      "titre": "Délivrance du certificat d'étalonnage",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1368",
+      "source": "sicad",
+      "titre": "Convention pour le déversement des eaux usées provenant d'installations d'assainissement privées dans les stations d'épuration de l'office national de l'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1369",
+      "source": "sicad",
+      "titre": "Attestation d'inexistence de réseaux d'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1371",
+      "source": "sicad",
+      "titre": "Renouvellement d'agrément de concessionnaire de matériels de  transport  routier",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1372",
+      "source": "sicad",
+      "titre": "Octroi d'agrément pour l'extension d'activité de concessionnaire de matériels de transport  routier",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1376",
+      "source": "sicad",
+      "titre": "Octroi d'agrément de concessionnaire de matériels de transport  routier",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1380",
+      "source": "sicad",
+      "titre": "Attestation constatant l'acceptation des travaux d'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1381",
+      "source": "sicad",
+      "titre": "Attestation de raccordement d'un immeuble au réseau public d'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1382",
+      "source": "sicad",
+      "titre": "Evaluation de l'étude d'impact  sur l'environnement des unités soumises à cette étude",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1390",
+      "source": "sicad",
+      "titre": "Avis sur le dossier de bénéfice des avantages fiscaux pour sa présentation devant la commission d'octroi des avantages fiscaux.",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1392",
+      "source": "sicad",
+      "titre": "Octroi de la fiche de liaison avec la société nationale d'exploitation et de distribution des eaux",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1492",
+      "source": "sicad",
+      "titre": "Commerce de distribution des aliments de bétail",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1498",
+      "source": "sicad",
+      "titre": "Commerce de distribution des produits artisanaux tunisiens",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1517",
+      "source": "sicad",
+      "titre": "Suivi de la gestion des parcs urbains par les personnes privées sur les immeubles dont ils sont propriétaires",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1524",
+      "source": "sicad",
+      "titre": "L'exercice de l'activité de réparation des appareils de téléphone mobiles",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1745",
+      "source": "sicad",
+      "titre": "Carte de commerçant détaillant ambulant",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1851",
+      "source": "sicad",
+      "titre": "Le visa de l'agence nationale de gestion des déchets sur les factures commerciales relatives à l'importation des huiles lubrifiantes et des filtres à huiles",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D1952",
+      "source": "sicad",
+      "titre": "L'exercice de l'activité de coiffure",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2009",
+      "source": "sicad",
+      "titre": "Attestation d'octroi du concours du fonds de dépollution",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2052",
+      "source": "sicad",
+      "titre": "Octroi d'autorisation pour l'immersion de déchets ou autres matières en mer",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2062",
+      "source": "sicad",
+      "titre": "Commerce de distribution des articles de librairie et de bureautique",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2130",
+      "source": "sicad",
+      "titre": "Réparation ou installation de certaines catégories d'instruments de mesure soumis au contrôle métrologique légale",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2137",
+      "source": "sicad",
+      "titre": "Collecte des peaux brutes",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2167",
+      "source": "sicad",
+      "titre": "Conseiller en exportation",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2168",
+      "source": "sicad",
+      "titre": "Commerce de distribution des engrais chimiques à usage agricole",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D2268",
+      "source": "sicad",
+      "titre": "Délivrance du certificat de jaugeage",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D350",
+      "source": "sicad",
+      "titre": "Branchement d'un immeuble au réseau public d'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D360",
+      "source": "sicad",
+      "titre": "Attestation de possibilité d'assainissement du terrain à lotir au profit des promoteurs et sociétés immobilières",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D379",
+      "source": "sicad",
+      "titre": "Délivrance d'un accusé de réception de déclaration d'importation d'instruments de mesure",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D380",
+      "source": "sicad",
+      "titre": "Octroi d'autorisation provisoire d'enlèvement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D381",
+      "source": "sicad",
+      "titre": "Décision de refoulement  ou de destruction",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D382",
+      "source": "sicad",
+      "titre": "Autorisation d'entrée de l'acide acétique",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D420",
+      "source": "sicad",
+      "titre": "Exercice des activités non soumises à une étude d'impact",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D500",
+      "source": "sicad",
+      "titre": "Attestation d'approbation de plans d'exécution du réseau d'assainissement au profit des promoteurs et des sociétés immobilières",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D515",
+      "source": "sicad",
+      "titre": "Octroi de décision d'approbation du modèle",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D516",
+      "source": "sicad",
+      "titre": "Délivrance d'attestation de vérification d'instruments de mesure",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D601",
+      "source": "sicad",
+      "titre": "Délivrance d'un récépissé d'immatriculation au répertoire des artisans, des entreprises de métiers et des groupements des services d'approvisionnement et de commercialisation des produits des artisans",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D602",
+      "source": "sicad",
+      "titre": "Délivrance d'une attestation de cessation définitive de l'activité",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D901",
+      "source": "sicad",
+      "titre": "Déversement des eaux autres que domestiques usées dans le réseau public de l'assainissement",
+      "actif": true
+    },
+    {
+      "url": "http://www.sicad.gov.tn/Fr/Prestations_57_3_D902",
+      "source": "sicad",
+      "titre": "Exercice des activités dans le domaine de déchets non dangereux",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/accueil/",
+      "source": "tia",
+      "titre": "TIA",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/guide-de-linvestisseur/financement/",
+      "source": "tia",
+      "titre": "Financement",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/guide-de-linvestisseur/parcours-de-linvestisseur/",
+      "source": "tia",
+      "titre": "Parcours de l’investisseur",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/pourquoi-la-tunisie/facteurs-de-production/",
+      "source": "tia",
+      "titre": "Des coûts compétitifs",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/pourquoi-la-tunisie/main-doeuvre-qualifiee/",
+      "source": "tia",
+      "titre": "Main-d’œuvre qualifiée",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/pourquoi-la-tunisie/package-dincitation-general/",
+      "source": "tia",
+      "titre": "Package d’incitations",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/pourquoi-la-tunisie/projet-dinteret-national/",
+      "source": "tia",
+      "titre": "Projet d’intérêt national",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/pourquoi-la-tunisie/zones-industrielles-et-parcs-technologiques/",
+      "source": "tia",
+      "titre": "Zones industrielles et Parcs Technologiques",
+      "actif": true
+    },
+    {
+      "url": "https://tia.gov.tn/fr/qui-sommes-nous/nos-missions/services-dedies/",
+      "source": "tia",
+      "titre": "Services dédiés",
+      "actif": true
+    },
+    {
+      "url": "https://www.afi.nat.tn/fr/nos-services/",
+      "source": "afi",
+      "titre": "AFI — Nos services",
+      "actif": true
+    }
+  ]
+}

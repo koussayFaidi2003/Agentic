@@ -1,56 +1,93 @@
 """
-main.py — Backend FastAPI pour Dalila (Use Case 1 : Assistante IA Investisseurs AFI).
+main.py — Service HTTP de Dalila (FastAPI) : module communication + administration.
+
+Service Python séparé exposant une API HTTP, comme le permet le cahier des charges
+(section VI.1) ; l'application Laravel peut appeler POST /carte/chatbot.
 """
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
-from pathlib import Path
-from typing import Optional
+from __future__ import annotations
+
 import io
 import re
+import threading
 import uuid
+from pathlib import Path
+from typing import Optional
 
-import database as db
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
 import agent as dalila_agent
+import config
+import database as db
+import demandes
+import language
+import learning
 import ontology
 import semantic_search
-import learning
 import services_afi
+import sources
 
 app = FastAPI(
-    title="Dalila — Assistante IA Investisseurs AFI",
-    description="API de recherche de zones industrielles, lots, avantages et procédures (Use Case 1)",
-    version="1.0.0",
+    title="Dalila — Agent IA AFI",
+    description="Agent IA multilingue (8 langues, voix) de l'Agence Foncière Industrielle : zones, lots, services AFI, "
+                "ontologie OWL, apprentissage contrôlé.",
+    version="2.0.0",
 )
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=str(config.get("CORS_ORIGINS", "*")).split(","),
+                   allow_methods=["*"], allow_headers=["*"])
 
 STATIC_DIR = Path(__file__).parent / "static"
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+def require_admin(x_admin_token: Optional[str] = Header(default=None)) -> None:
+    """Contrôle d'accès des fonctions d'administration (agent de l'AFI, administrateur)."""
+    expected = str(config.get("ADMIN_TOKEN", "") or "")
+    if expected and x_admin_token != expected:
+        raise HTTPException(status_code=401, detail="Jeton d'administration requis (en-tête X-Admin-Token).")
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    sources.init_config_from_db()
+
+    def warm():
+        try:
+            ontology.get_graph()
+            semantic_search._load_index()
+            if str(config.get("SOURCES_AUTO_REFRESH", "0")) == "1":
+                sources.refresh_all(only_stale=True)  # lecture au moins hebdomadaire (BNF14)
+        except Exception as e:
+            print(f"[Dalila startup] {e}")
+
+    threading.Thread(target=warm, daemon=True).start()
+
+
+# ── Pages ────────────────────────────────────────────────────────────────────
 @app.get("/", include_in_schema=False)
 def serve_frontend():
     return FileResponse(str(STATIC_DIR / "index.html"))
 
 
+@app.get("/admin", include_in_schema=False)
+def serve_admin():
+    return FileResponse(str(STATIC_DIR / "admin.html"))
+
+
+# ── Modèles ──────────────────────────────────────────────────────────────────
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., max_length=2000)
     session_id: Optional[str] = None
     lang: Optional[str] = "fr"
+    history: Optional[list[dict]] = None
+    contexte: Optional[dict] = None
 
 
 class CarteChatbotRequest(BaseModel):
-    message: str
+    message: str = Field(..., max_length=2000)
     history: Optional[list[dict]] = None
     lang: Optional[str] = "fr"
     contexte: Optional[dict] = None
@@ -64,11 +101,6 @@ class FeedbackRequest(BaseModel):
     comment: Optional[str] = ""
 
 
-class AddSourceUrlRequest(BaseModel):
-    url: str
-    titre: Optional[str] = None
-
-
 class TtsRequest(BaseModel):
     text: str
     lang: Optional[str] = "fr"
@@ -78,12 +110,18 @@ class SparqlRequest(BaseModel):
     query: str
 
 
+class SourceRequest(BaseModel):
+    url: str
+    source: Optional[str] = "web"
+    titre: Optional[str] = None
+
+
 class LearningProposeRequest(BaseModel):
     question: str
     answer: str
-    mots_cles: Optional[str] = ""
+    source_ref: str
+    source_text: Optional[str] = ""
     lang: Optional[str] = "fr"
-    source_ref: Optional[str] = "agent_afi"
 
 
 class BesoinRequest(BaseModel):
@@ -96,46 +134,51 @@ class BesoinRequest(BaseModel):
     lang: Optional[str] = "fr"
 
 
+class ConfirmRequest(BaseModel):
+    confirmation: bool = False
+    raison_sociale: Optional[str] = None
+    projet: Optional[dict] = None
+
+
+# ── Santé et configuration ───────────────────────────────────────────────────
 @app.get("/api/health")
 def health():
     conn = db.get_conn()
     zones_cnt = conn.execute("SELECT COUNT(*) FROM zones").fetchone()[0]
-    lots_cnt = conn.execute(
-        "SELECT COUNT(*) FROM lots WHERE LOT_ETAT = 1 AND (LOT_PROMOTEUR IS NULL OR LOT_PROMOTEUR = '')"
-    ).fetchone()[0]
+    lots_cnt = conn.execute("SELECT COUNT(*) FROM lots WHERE LOT_ETAT = 1 AND (LOT_PROMOTEUR IS NULL OR LOT_PROMOTEUR = '')").fetchone()[0]
     conn.close()
     return {
-        "status": "ok",
-        "service": "Dalila AFI API",
-        "zones_count": zones_cnt,
-        "available_lots_count": lots_cnt,
+        "status": "ok", "service": "Dalila AFI API", "version": app.version,
+        "zones_count": zones_cnt, "available_lots_count": lots_cnt,
+        "moteurs": {"llm_order": config.llm_order(), "groq": bool(config.groq_key()), "gemini": bool(config.gemini_key()),
+                    "tts": config.TTS_ENGINE, "stt": config.STT_ENGINE},
+        "langues_actives": config.active_langs(),
     }
 
 
+@app.get("/api/config")
+def public_config():
+    """Réglages lus par la page : langues actives, codes voix, moteur de dictée."""
+    return {
+        "langues": [{"code": l, "nom": language.LANG_NAMES[l]["native"], "voix": language.VOICE_CODES[l],
+                     "rtl": l in ("ar", "dz", "ly")} for l in config.active_langs()],
+        "stt_engine": config.STT_ENGINE, "stt_serveur_disponible": bool(config.groq_key()),
+        "tts_engine": config.TTS_ENGINE,
+    }
+
+
+# ── Données AFI ──────────────────────────────────────────────────────────────
 @app.get("/api/governorates")
 def list_governorates():
     return [{"id": k, **v} for k, v in db.GOUVERNORATS.items()]
 
 
 @app.get("/api/zones")
-def list_zones(
-    gouv: Optional[str] = Query(None, description="Nom du gouvernorat (FR/AR) ou mot-clé"),
-    dev_reg: Optional[bool] = Query(None, description="Uniquement zones de développement régional"),
-    max_prix: Optional[float] = Query(None, description="Prix unitaire max (DT/m²)"),
-    min_sup: Optional[int] = Query(None, description="Superficie minimale de lot souhaitée (m²)"),
-    q: Optional[str] = Query(None, description="Recherche textuelle sur le nom de la zone"),
-    available_only: bool = Query(False, description="Uniquement les zones ayant des lots disponibles"),
-    limit: int = Query(20, ge=1, le=100),
-):
-    zones = db.search_zones(
-        gouv=gouv,
-        dev_reg=dev_reg,
-        max_prix=max_prix,
-        min_sup=min_sup,
-        query=q,
-        only_with_available_lots=available_only,
-        limit=limit,
-    )
+def list_zones(gouv: Optional[str] = None, dev_reg: Optional[bool] = None, max_prix: Optional[float] = None,
+               min_sup: Optional[int] = None, q: Optional[str] = None, available_only: bool = False,
+               limit: int = Query(20, ge=1, le=200)):
+    zones = db.search_zones(gouv=gouv, dev_reg=dev_reg, max_prix=max_prix, min_sup=min_sup, query=q,
+                            only_with_available_lots=available_only, limit=limit)
     return {"count": len(zones), "zones": zones}
 
 
@@ -144,27 +187,22 @@ def zone_detail(code_zone: int):
     zone = db.get_zone_details(code_zone)
     if not zone:
         raise HTTPException(status_code=404, detail="Zone introuvable")
+    zone["cahier_charges_pdf"] = dalila_agent._find_zone_pdf(code_zone)
     return zone
 
 
 @app.get("/api/lots")
-def list_lots(
-    zone_id: Optional[str] = None,
-    gouv: Optional[str] = None,
-    min_sup: Optional[int] = None,
-    max_sup: Optional[int] = None,
-    available_only: bool = True,
-    limit: int = Query(25, ge=1, le=100),
-):
-    lots = db.search_lots(
-        zone_id=zone_id,
-        gouv=gouv,
-        min_sup=min_sup,
-        max_sup=max_sup,
-        available_only=available_only,
-        limit=limit,
-    )
+def list_lots(zone_id: Optional[str] = None, gouv: Optional[str] = None, min_sup: Optional[int] = None,
+              max_sup: Optional[int] = None, available_only: bool = True, limit: int = Query(25, ge=1, le=100)):
+    lots = db.search_lots(zone_id=zone_id, gouv=gouv, min_sup=min_sup, max_sup=max_sup, available_only=available_only, limit=limit)
     return {"count": len(lots), "lots": lots}
+
+
+@app.get("/api/lots/best")
+def best_lots(min_sup: Optional[int] = None, max_sup: Optional[int] = None, near: Optional[str] = None,
+              max_km: Optional[float] = None, gouv: Optional[str] = None, sort: str = "prix"):
+    """Recherche + proximité + comparaison (BF10)."""
+    return db.find_best_lots(min_sup=min_sup, max_sup=max_sup, near=near, max_km=max_km, gouv=gouv, sort=sort)
 
 
 @app.get("/api/knowledge")
@@ -174,254 +212,283 @@ def knowledge_search(q: str = Query(..., min_length=2)):
 
 @app.get("/api/pdf/{filename}")
 def serve_zone_pdf(filename: str):
-    """Sert le cahier des charges PDF officiel d'une zone industrielle."""
     safe_name = Path(filename).name
-    pdf_path = dalila_agent.PDF_DIR / safe_name
+    pdf_path = config.PDF_DIR / safe_name
     if not pdf_path.exists() or pdf_path.suffix.lower() != ".pdf":
         raise HTTPException(status_code=404, detail="Cahier des charges PDF introuvable")
     return FileResponse(str(pdf_path), media_type="application/pdf", filename=safe_name)
 
 
+# ── Conversation (F01-F06) ───────────────────────────────────────────────────
 @app.post("/api/chat")
 def chat_endpoint(req: ChatRequest):
-    """Endpoint conversationnel connecté au moteur IA de Dalila (Groq + SQL + KB + mode dégradé)."""
     session_id = req.session_id or str(uuid.uuid4())
-    return dalila_agent.chat_with_dalila(
-        message=req.message[:500],
-        session_id=session_id,
-        lang=req.lang or "fr",
-    )
+    return dalila_agent.chat_with_dalila(message=req.message[:500], session_id=session_id, lang=req.lang or "fr",
+                                         history=req.history, contexte=req.contexte)
 
 
 @app.post("/carte/chatbot")
 def carte_chatbot_endpoint(req: CarteChatbotRequest):
-    """Endpoint officiel conforme au Cahier des Charges (F01-F04)."""
+    """Flux officiel du cahier des charges (section IV.2) : message, history, lang, contexte -> message, log_id, source, action."""
     session_id = req.session_id or str(uuid.uuid4())
-    res = dalila_agent.chat_with_dalila(
-        message=req.message[:500],
-        session_id=session_id,
-        lang=req.lang or "fr",
-    )
+    res = dalila_agent.chat_with_dalila(message=req.message[:500], session_id=session_id, lang=req.lang or "fr",
+                                        history=req.history, contexte=req.contexte)
     return {
-        "message": res["reply"],
-        "log_id": res.get("log_id"),
-        "source": ", ".join(res.get("tools_used", [])) or res["mode"],
-        "action": None,
-        "session_id": res["session_id"],
-        "mode": res["mode"],
+        "message": res["reply"], "log_id": res.get("log_id"),
+        "source": ", ".join(res.get("tools_used", [])) or res["mode"], "action": res.get("action"),
+        "session_id": res["session_id"], "mode": res["mode"], "lang": res["lang"], "voice_code": res["voice_code"],
     }
 
 
 @app.post("/api/feedback")
 def feedback_endpoint(req: FeedbackRequest):
-    """Enregistre l'avis (Utile / Pas utile) du visiteur (flux F06)."""
+    """Avis utile / pas utile (F06) ; un avis négatif alimente l'apprentissage."""
+    conn = db.get_conn()
+    learning._ensure_tables(conn)
+    conn.close()
     ok = db.save_feedback(req.log_id, req.session_id, req.useful, req.comment or "")
     return {"status": "ok" if ok else "error"}
 
 
-@app.post("/api/sources/url")
-def add_url_source(req: AddSourceUrlRequest):
-    """Ajoute dynamiquement une URL officielle dans chatbot_sources (BF14)."""
-    import re
-    import ssl
-    import urllib.request
-
-    ssl_warning = False
-    try:
-        r = urllib.request.Request(req.url, headers={"User-Agent": "Mozilla/5.0 Dalila-AFI"})
-        try:
-            with urllib.request.urlopen(r, timeout=10) as resp:
-                html = resp.read().decode("utf-8", errors="ignore")
-        except Exception as ssl_err:
-            if "CERTIFICATE_VERIFY_FAILED" in str(ssl_err):
-                ctx = ssl._create_unverified_context()
-                with urllib.request.urlopen(r, timeout=10, context=ctx) as resp:
-                    html = resp.read().decode("utf-8", errors="ignore")
-                ssl_warning = True
-            else:
-                raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Impossible de lire l'URL : {e}")
-
-    title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
-    titre = req.titre or (title_m.group(1).strip() if title_m else req.url)
-    clean_text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.IGNORECASE | re.DOTALL)
-    clean_text = re.sub(r"<[^>]+>", " ", clean_text)
-    clean_text = re.sub(r"\s+", " ", clean_text).strip()[:15000]
-
-    saved = db.add_source_url(req.url, titre, clean_text)
-    return {"status": "added", "ssl_warning": ssl_warning, **saved}
+@app.get("/api/language/detect")
+def detect_language(q: str = Query(..., min_length=1)):
+    """Module langue (BF1) : langue, écriture, confiance."""
+    return language.detect_language(q)
 
 
-def _arabizi_to_arabic(text: str) -> str:
-    """Translittère les mots arabizi courants (7, 3, 9, 5, 8, 2) en arabe avant synthèse vocale TTS (BF8)."""
-    lex = {
-        "n7eb": "نحب", "nheb": "نحب", "3andi": "عندي", "andi": "عندي",
-        "bech": "باش", "bch": "باش", "chnouma": "شنومة", "chnowa": "شنوة",
-        "kifech": "كيفاش", "9at3a": "قطعة", "kat3a": "قطعة", "ardh": "أرض",
-        "wra9": "وراق", "min7a": "منحة", "flous": "فلوس", "soum": "سوم",
-        "manta9a": "منطقة", "sina3iya": "صناعية", "machrou3": "مشروع",
-        "ma3mel": "معمل", "f": "في", "fi": "في", "ou": "و", "w": "و",
-        "sfax": "صفاقس", "tunis": "تونس", "sousse": "سوسة", "bizerte": "بنزرت",
-    }
-    def _conv_word(m: re.Match) -> str:
-        w = m.group(0)
-        low = w.lower()
-        if low in lex:
-            return lex[low]
-        if not re.search(r"[a-zA-Z][235789]|[235789][a-zA-Z]", low):
-            return w
-        out = low
-        for dg, ar in [("ch", "ش"), ("kh", "خ"), ("gh", "غ"), ("th", "ث"), ("dh", "ذ"), ("ou", "و")]:
-            out = out.replace(dg, ar)
-        trans = str.maketrans({
-            "7": "ح", "3": "ع", "9": "ق", "5": "خ", "8": "غ", "2": "أ",
-            "a": "ا", "b": "ب", "t": "ت", "j": "ج", "d": "د", "r": "ر",
-            "z": "ز", "s": "س", "f": "ف", "k": "ك", "l": "ل", "m": "م",
-            "n": "ن", "h": "ه", "w": "و", "y": "ي", "i": "ي", "e": "ي",
-            "o": "و", "u": "و", "p": "ب", "g": "ق", "q": "ق",
-        })
-        return out.translate(trans)
-
-    return re.sub(r"\b[a-zA-Z0-9]+\b", _conv_word, text)
-
-
+# ── Voix (BF7, BF8) ──────────────────────────────────────────────────────────
 @app.post("/api/tts")
 def tts_endpoint(req: TtsRequest):
-    """Synthèse vocale serveur (gTTS) — garantit la lecture en Arabe, Français, Anglais et Arabizi (BF8)."""
+    """Lecture vocale serveur (gTTS). Dialecte sans voix dédiée : lu en arabe, avec un avis (en-tête X-TTS-Notice)."""
     from gtts import gTTS
+    from urllib.parse import quote
 
-    text = req.text.strip()[:800]
+    text = re.sub(r"\[\[(?:ZONE|LOT|PDF):[^:\]]*:([^\]]+)\]\]", r"\1", req.text or "")
+    text = re.sub(r"\[\[CHOIX:([^\]]+)\]\]", r"\1.", text)
+    text = re.sub(r"\[\[FORM:[^\]]*\]\]|[#*_`|>]", " ", text).strip()[:1500]
     if not text:
         raise HTTPException(status_code=400, detail="Texte vide")
-
-    has_arabic = bool(re.search(r"[\u0600-\u06FF]", text))
-    has_arabizi = bool(re.search(r"\b[a-zA-Z]*[235789][a-zA-Z]+\b|\b[a-zA-Z]+[235789][a-zA-Z]*\b", text))
-    if not has_arabic and (has_arabizi or req.lang == "tn"):
-        text = _arabizi_to_arabic(text)
-        has_arabic = bool(re.search(r"[\u0600-\u06FF]", text))
-
-    tts_lang = "ar" if has_arabic or req.lang in ("ar", "tn") else ("en" if req.lang == "en" else "fr")
-
+    plan = language.tts_plan(text, req.lang or "fr")
     buf = io.BytesIO()
-    gTTS(text=text, lang=tts_lang).write_to_fp(buf)
+    try:
+        gTTS(text=plan["text"], lang=plan["tts_lang"]).write_to_fp(buf)
+    except Exception as e:
+        # BNF4 : la réponse reste disponible en texte ; la page passe à la voix du navigateur
+        raise HTTPException(status_code=503, detail=f"Synthèse vocale indisponible : {type(e).__name__}")
     buf.seek(0)
-    return StreamingResponse(buf, media_type="audio/mpeg")
+    headers = {"X-TTS-Lang": plan["tts_lang"]}
+    if plan["notice"]:
+        headers["X-TTS-Notice"] = quote(plan["notice"])
+    return StreamingResponse(buf, media_type="audio/mpeg", headers=headers)
 
 
+@app.post("/api/stt")
+async def stt_endpoint(audio: UploadFile = File(...), lang: str = Form("tn")):
+    """
+    Reconnaissance vocale serveur (Whisper sur Groq) pour les langues mal couvertes par le navigateur.
+    L'audio est traité en mémoire et n'est jamais conservé (BNF8).
+    """
+    if not config.groq_key():
+        raise HTTPException(status_code=503, detail="Reconnaissance vocale serveur non configurée")
+    data = await audio.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio trop long")
+    try:
+        from groq import Groq
+
+        client = Groq(api_key=config.groq_key(), timeout=20)
+        whisper_lang = {"tn": "ar", "dz": "ar", "ly": "ar", "ar": "ar", "fr": "fr", "en": "en", "de": "de", "tr": "tr"}.get(lang)
+        res = client.audio.transcriptions.create(
+            file=(audio.filename or "audio.webm", data), model=config.GROQ_STT_MODEL,
+            language=whisper_lang, temperature=0.0,
+            prompt="Agence Foncière Industrielle, AFI, zone industrielle, terrain, lot, m², Sfax, Sousse, Bizerte, Gabès"
+                   if lang not in ("tn", "dz", "ly", "ar") else "الوكالة العقارية الصناعية، منطقة صناعية، أرض، مقسم، صفاقس، سوسة",
+        )
+        text = (res.text or "").strip()
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Reconnaissance vocale indisponible : {type(e).__name__}")
+    finally:
+        del data
+    return {"text": text, "lang": lang, "detected": language.detect_language(text, fallback=lang)}
+
+
+# ── Services AFI (BF22-BF24) ─────────────────────────────────────────────────
+@app.get("/api/services")
+def list_afi_services(lang: str = "fr"):
+    return {"count": len(services_afi.AFI_SERVICES), "services": services_afi.list_services(lang)}
+
+
+@app.get("/api/services/route")
+def route_service(q: str = Query(..., min_length=2), lang: Optional[str] = None):
+    return services_afi.route_need(q, lang)
+
+
+@app.get("/api/services/{service_id}")
+def get_afi_service(service_id: str, lang: str = "fr"):
+    s = services_afi._service_by_id(service_id)
+    if not s:
+        raise HTTPException(status_code=404, detail="Service AFI introuvable")
+    return services_afi.build_sheet(s, lang)
+
+
+@app.post("/api/besoins")
+def register_besoin(req: BesoinRequest):
+    return services_afi.register_unmet_need(session_id=req.session_id or str(uuid.uuid4()), question=req.question,
+                                            lieux=req.lieux or "", superficie=req.superficie or "", secteurs=req.secteurs or "",
+                                            budget=req.budget or "", lang=req.lang or "fr")
+
+
+@app.get("/api/besoins", dependencies=[Depends(require_admin)])
+def list_besoins(limit: int = Query(50, ge=1, le=200)):
+    conn = db.get_conn()
+    rows = [dict(r) for r in conn.execute(
+        "SELECT id, session_id, lieux, superficie, secteurs, budget, questions, langue, created_at FROM chatbot_besoins "
+        "ORDER BY id DESC LIMIT ?", (limit,)).fetchall()]
+    conn.close()
+    return {"count": len(rows), "besoins": rows}
+
+
+# ── Demande d'acquisition (BF11) ─────────────────────────────────────────────
+@app.get("/api/demandes/{demande_id}")
+def get_demande(demande_id: int):
+    d = demandes.get(demande_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Demande introuvable")
+    return d
+
+
+@app.post("/api/demandes/{demande_id}/confirm")
+def confirm_demande(demande_id: int, req: ConfirmRequest):
+    res = demandes.confirm(demande_id, {"raison_sociale": req.raison_sociale, "projet": req.projet}, req.confirmation)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error"))
+    return res
+
+
+# ── Ontologie (BF16, BF17, BF20, BNF19) ──────────────────────────────────────
 @app.get("/api/ontology/resolve")
 def ontology_resolve(q: str = Query(..., min_length=2)):
-    """Résout un terme multilingue (FR/AR/EN/Derja) via l'ontologie OWL/RDF (BF16)."""
     return ontology.query_ontology(q)
+
+
+@app.get("/api/ontology/advise")
+def ontology_advise(q: str = Query(..., min_length=2)):
+    return ontology.advise_for_project(q) or {"found": False}
 
 
 @app.post("/api/ontology/sparql")
 def ontology_sparql(req: SparqlRequest):
-    """Exécute une requête SPARQL SELECT sur l'ontologie OWL/RDF AFI (BF16)."""
     q = req.query.strip()
-    if not re.search(r"\bSELECT\b", q, re.IGNORECASE):
+    if not re.match(r"^\s*(PREFIX[^\n]*\n\s*)*SELECT\b", q, re.IGNORECASE) or re.search(r"\b(INSERT|DELETE|LOAD|CLEAR|DROP)\b", q, re.IGNORECASE):
         raise HTTPException(status_code=400, detail="Seules les requêtes SPARQL SELECT sont autorisées.")
     try:
         rows = ontology.run_sparql(q)
-        return {"count": len(rows), "results": rows}
+        return {"count": len(rows), "results": rows[:500]}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erreur SPARQL : {e}")
 
 
 @app.get("/api/ontology/export")
 def ontology_export(fmt: str = Query("ttl", pattern="^(ttl|owl)$")):
-    """Télécharge l'ontologie OWL/RDF au format Turtle (.ttl) ou RDF/XML (.owl)."""
     ontology.get_graph()
     path = ontology.ONTOLOGY_TTL if fmt == "ttl" else ontology.ONTOLOGY_OWL
-    media = "text/turtle" if fmt == "ttl" else "application/rdf+xml"
-    return FileResponse(str(path), media_type=media, filename=path.name)
+    return FileResponse(str(path), media_type="text/turtle" if fmt == "ttl" else "application/rdf+xml", filename=path.name)
 
 
+@app.get("/api/ontology/check")
+def ontology_check():
+    return ontology.check_consistency()
+
+
+@app.post("/api/ontology/rebuild", dependencies=[Depends(require_admin)])
+def ontology_rebuild():
+    g = ontology.build_ontology(export=True)
+    ontology.invalidate()
+    return {"triples": len(g), **ontology.check_consistency()}
+
+
+# ── Recherche sémantique (BF17) ──────────────────────────────────────────────
 @app.get("/api/semantic/search")
 def semantic_search_endpoint(q: str = Query(..., min_length=2), limit: int = Query(5, ge=1, le=20)):
-    """Recherche sémantique par embeddings + ontologie (BF17)."""
     return semantic_search.search(q, limit=limit)
 
 
-@app.post("/api/semantic/reindex")
+@app.post("/api/semantic/reindex", dependencies=[Depends(require_admin)])
 def semantic_reindex_endpoint(force: bool = False):
-    """Réindexe la base de connaissances et les sources web en vecteurs (BF17)."""
     return semantic_search.index_all(force=force)
 
 
-@app.post("/api/learning/run")
-def learning_run_endpoint(limit: int = Query(5, ge=1, le=20)):
-    """Lance un cycle d'auto-apprentissage à partir des retours 👎 (BF18 + BF19)."""
-    return learning.run_learning_cycle(limit=limit)
+# ── Sources (BF14, BF15) ─────────────────────────────────────────────────────
+@app.get("/api/sources", dependencies=[Depends(require_admin)])
+def sources_status():
+    return sources.list_status()
 
 
-@app.post("/api/learning/propose")
+@app.post("/api/sources", dependencies=[Depends(require_admin)])
+def sources_add(req: SourceRequest):
+    return sources.add_source(req.url, req.source or "web", req.titre)
+
+
+@app.post("/api/sources/url", dependencies=[Depends(require_admin)])
+def sources_add_legacy(req: SourceRequest):
+    return sources.add_source(req.url, req.source or "web", req.titre)
+
+
+@app.post("/api/sources/refresh", dependencies=[Depends(require_admin)])
+def sources_refresh(url: Optional[str] = None, only_stale: bool = False):
+    return sources.refresh_url(url) if url else sources.refresh_all(only_stale=only_stale)
+
+
+@app.delete("/api/sources", dependencies=[Depends(require_admin)])
+def sources_remove(url: str):
+    return sources.remove_source(url)
+
+
+# ── Apprentissage (BF12, BF18, BF19, BF21, BNF17) ────────────────────────────
+@app.post("/api/learning/run", dependencies=[Depends(require_admin)])
+def learning_run_endpoint(limit: int = Query(5, ge=1, le=20), dry_run: bool = False):
+    return learning.run_learning_cycle(limit=limit, dry_run=dry_run)
+
+
+@app.post("/api/learning/propose", dependencies=[Depends(require_admin)])
 def learning_propose_endpoint(req: LearningProposeRequest):
-    """Soumet une connaissance candidate à l'auto-contrôle BF19 et la publie si conforme."""
-    return learning.propose_and_publish(
-        question=req.question,
-        answer=req.answer,
-        mots_cles=req.mots_cles or "",
-        lang=req.lang or "fr",
-        source_ref=req.source_ref or "",
-    )
+    return learning.propose_and_publish(question=req.question, answer=req.answer, lang=req.lang or "fr",
+                                        source_ref=req.source_ref, source_text=req.source_text or "")
 
 
-@app.get("/api/learning/journal")
+@app.get("/api/learning/journal", dependencies=[Depends(require_admin)])
 def learning_journal_endpoint(limit: int = Query(50, ge=1, le=200)):
-    """Consulte le journal d'auto-apprentissage (BF21)."""
     return learning.get_journal(limit=limit)
 
 
-@app.delete("/api/learning/{journal_id}")
+@app.delete("/api/learning/{journal_id}", dependencies=[Depends(require_admin)])
 def learning_rollback_endpoint(journal_id: int):
-    """Annule (rollback) une entrée publiée par l'auto-apprentissage (BF21)."""
     res = learning.rollback_entry(journal_id)
     if not res.get("ok"):
         raise HTTPException(status_code=404, detail=res.get("error", "Introuvable"))
     return res
 
 
-@app.get("/api/services")
-def list_afi_services():
-    """Liste les 8 Services officiels de l'AFI (BF22)."""
-    return {"count": len(services_afi.AFI_SERVICES), "services": services_afi.list_services()}
+@app.get("/api/learning/dialect-misunderstood", dependencies=[Depends(require_admin)])
+def learning_dialect(limit: int = Query(100, ge=1, le=500)):
+    return learning.dialect_misunderstood(limit=limit)
 
 
-@app.get("/api/services/{service_id}")
-def get_afi_service(service_id: str):
-    """Détails complets (conditions, pièces, frais, lieu de dépôt) d'un service AFI (BF22)."""
-    res = services_afi.get_service_details(service_id)
-    if not res.get("found"):
-        raise HTTPException(status_code=404, detail="Service AFI introuvable")
-    return res["service"]
+@app.get("/api/learning/problems", dependencies=[Depends(require_admin)])
+def learning_problems(limit: int = Query(100, ge=1, le=500)):
+    items = learning.find_problem_questions(limit=limit)
+    return {"count": len(items), "questions": items}
 
 
-@app.post("/api/besoins")
-def register_besoin(req: BesoinRequest):
-    """Enregistre un besoin non couvert ou hors périmètre dans chatbot_besoins (BF24)."""
-    sid = req.session_id or str(uuid.uuid4())
-    return services_afi.register_unmet_need(
-        session_id=sid,
-        question=req.question,
-        lieux=req.lieux or "",
-        superficie=req.superficie or "",
-        secteurs=req.secteurs or "",
-        budget=req.budget or "",
-        lang=req.lang or "fr",
-    )
+@app.get("/api/learning/gain", dependencies=[Depends(require_admin)])
+def learning_gain():
+    return learning.measure_learning_gain()
 
 
-@app.get("/api/besoins")
-def list_besoins(limit: int = Query(25, ge=1, le=100)):
-    """Consulte les besoins enregistrés dans chatbot_besoins (BF24)."""
-    conn = db.get_conn()
-    rows = [
-        dict(r)
-        for r in conn.execute(
-            "SELECT id, session_id, lieux, superficie, secteurs, budget, questions, langue, created_at FROM chatbot_besoins ORDER BY id DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-    ]
-    conn.close()
-    return {"count": len(rows), "besoins": rows}
+@app.exception_handler(Exception)
+async def _generic_error(_, exc: Exception):
+    # BNF4 : jamais de message d'erreur brut côté visiteur
+    print(f"[Dalila] erreur : {type(exc).__name__}: {exc}")
+    return JSONResponse(status_code=500, content={
+        "message": "Désolée, une erreur technique est survenue. Vous pouvez réessayer ou contacter l'AFI au +216 71 124 260.",
+        "error": type(exc).__name__})

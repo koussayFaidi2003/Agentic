@@ -1,4 +1,4 @@
-﻿.env
+.env
 .env.*
 !.env.example
 __pycache__/
@@ -8,3 +8,9 @@ __pycache__/
 *.db-wal
 venv/
 .venv/
+
+# Données AFI (non publiques) et artefacts locaux
+data/
+*.mp3
+*.webm
+tests/mesures.json

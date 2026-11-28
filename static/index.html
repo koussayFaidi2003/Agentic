@@ -3,195 +3,113 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dalila — Assistante IA Investisseurs AFI</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <title>Dalila — Assistante IA AFI</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
   <style>
     :root {
-      --afi-navy: #0c2340;
-      --afi-blue: #154c8a;
-      --afi-cyan: #00a8cc;
-      --afi-bg: #f4f7fb;
-      --card: #ffffff;
-      --border: #e1e8f0;
-      --text: #1e293b;
-      --muted: #64748b;
+      --afi-navy: #0c2340; --afi-blue: #154c8a; --afi-cyan: #00a8cc; --afi-bg: #f4f7fb;
+      --card: #ffffff; --border: #e1e8f0; --text: #1e293b; --muted: #64748b; --warn: #b45309;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: var(--afi-bg);
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-    header {
-      background: linear-gradient(135deg, var(--afi-navy), var(--afi-blue));
-      color: #fff;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand img {
-      width: 44px; height: 44px; border-radius: 50%;
-      object-fit: cover; border: 2px solid var(--afi-cyan); background: #fff;
-    }
-    .brand h1 { font-size: 1.1rem; font-weight: 700; }
-    .brand p { font-size: 0.78rem; opacity: 0.85; }
-    .lang-switch { display: flex; gap: 6px; align-items: center; }
-    .lang-btn {
-      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3);
-      padding: 5px 11px; border-radius: 16px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
-    }
-    .lang-btn.active { background: var(--afi-cyan); border-color: var(--afi-cyan); }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans Arabic', sans-serif; background: var(--afi-bg);
+           color: var(--text); height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+    header { background: linear-gradient(135deg, var(--afi-navy), var(--afi-blue)); color: #fff; padding: 10px 16px;
+             display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+             box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--afi-cyan); background: #fff; }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; }
+    .brand p { font-size: 0.76rem; opacity: 0.85; }
+    .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .ctl { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); padding: 6px 11px;
+           border-radius: 16px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+    .ctl.on { background: var(--afi-cyan); border-color: var(--afi-cyan); }
+    .ctl select, select.ctl { color: #fff; }
+    select.ctl option { color: #000; }
 
-    .layout {
-      flex: 1; display: grid; grid-template-columns: 310px 1fr; overflow: hidden;
-    }
-    @media (max-width: 820px) {
-      .layout { grid-template-columns: 1fr; }
-      aside { display: none; }
-    }
-    aside {
-      background: var(--card); border-inline-end: 1px solid var(--border);
-      display: flex; flex-direction: column; overflow: hidden;
-    }
-    .sidebar-head {
-      padding: 14px; border-bottom: 1px solid var(--border);
-    }
+    .layout { flex: 1; display: grid; grid-template-columns: 300px 1fr; overflow: hidden; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } aside { display: none; } .brand p { display: none; } }
+    aside { background: var(--card); border-inline-end: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .sidebar-head { padding: 14px; border-bottom: 1px solid var(--border); }
     .sidebar-head h2 { font-size: 0.92rem; color: var(--afi-navy); margin-bottom: 8px; }
-    .filter-row { display: flex; gap: 6px; }
-    select, input[type="text"] {
-      width: 100%; padding: 7px 10px; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 0.84rem; outline: none;
-    }
+    select, input[type="text"] { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.84rem; outline: none; }
     .zones-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .zone-card {
-      padding: 10px; border: 1px solid var(--border); border-radius: 10px;
-      cursor: pointer; transition: 0.15s; background: #fafcff;
-    }
-    .zone-card:hover { border-color: var(--afi-cyan); background: #eef8fc; }
+    .zone-card { padding: 10px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: 0.15s; background: #fafcff; }
+    .zone-card:hover, .zone-card.active { border-color: var(--afi-cyan); background: #eef8fc; }
     .zone-card .title { font-weight: 600; font-size: 0.88rem; color: var(--afi-navy); }
-    .zone-card .meta { font-size: 0.77rem; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
-    .badge {
-      display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px;
-      background: #dcfce7; color: #166534; font-weight: 600; margin-top: 4px;
-    }
+    .zone-card .meta { font-size: 0.77rem; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; }
+    .badge { display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; margin-top: 4px; }
 
     main { display: flex; flex-direction: column; overflow: hidden; }
-    .quick-prompts {
-      padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--border);
-      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
-    }
-    .chip {
-      font-size: 0.78rem; padding: 6px 12px; border-radius: 16px;
-      background: #eef4fb; color: var(--afi-blue); border: 1px solid #d0e1f5;
-      cursor: pointer; transition: 0.15s;
-    }
+    .quick-prompts { padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--border); display: flex; gap: 8px; overflow-x: auto; }
+    .chip { flex-shrink: 0; font-size: 0.78rem; padding: 6px 12px; border-radius: 16px; background: #eef4fb; color: var(--afi-blue);
+            border: 1px solid #d0e1f5; cursor: pointer; transition: 0.15s; white-space: nowrap; }
     .chip:hover { background: var(--afi-blue); color: #fff; }
-
-    .messages {
-      flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px;
-    }
-    .msg { display: flex; gap: 10px; max-width: 82%; }
+    .messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .msg { display: flex; gap: 10px; max-width: 86%; }
+    @media (max-width: 600px) { .msg { max-width: 100%; } .messages { padding: 12px; } }
     .msg.user { align-self: flex-end; flex-direction: row-reverse; }
     .msg.bot { align-self: flex-start; }
-    .avatar {
-      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-      object-fit: cover; border: 1px solid var(--border);
-    }
-    .bubble {
-      padding: 12px 15px; border-radius: 14px; font-size: 0.92rem; line-height: 1.5;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    }
-    .msg.user .bubble { background: var(--afi-blue); color: #fff; border-bottom-inline-end-radius: 4px; }
-    .msg.bot .bubble { background: #fff; border: 1px solid var(--border); border-bottom-inline-start-radius: 4px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; object-fit: cover; border: 1px solid var(--border); }
+    .bubble { padding: 12px 15px; border-radius: 14px; font-size: 0.92rem; line-height: 1.55; box-shadow: 0 1px 3px rgba(0,0,0,0.06); min-width: 0; overflow-wrap: anywhere; }
+    .msg.user .bubble { background: var(--afi-blue); color: #fff; }
+    .msg.bot .bubble { background: #fff; border: 1px solid var(--border); }
+    .bubble p { margin: 4px 0; }
     .bubble ul, .bubble ol { padding-inline-start: 20px; margin: 6px 0; }
-    .bubble table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.82rem; }
+    .bubble table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.82rem; display: block; overflow-x: auto; }
     .bubble th, .bubble td { border: 1px solid var(--border); padding: 5px 8px; text-align: start; }
     .bubble th { background: #f1f5f9; }
+    .bubble[dir="rtl"] { text-align: right; }
     .mode-tag { font-size: 0.7rem; color: var(--muted); margin-top: 6px; }
-    .tag-btn {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 9px; margin: 2px 3px; border-radius: 14px;
-      font-size: 0.82rem; font-weight: 600; cursor: pointer; border: 1px solid transparent;
-      text-decoration: none; vertical-align: middle; transition: 0.15s;
-    }
-    .tag-zone { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
-    .tag-zone:hover { background: #0284c7; color: #fff; }
-    .tag-lot { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
-    .tag-lot:hover { background: #16a34a; color: #fff; }
-    .tag-pdf { background: #fef3c7; color: #b45309; border-color: #fde68a; }
-    .tag-pdf:hover { background: #d97706; color: #fff; }
-    .tag-choix {
-      background: #fff; color: var(--afi-blue); border: 1px solid var(--afi-blue);
-      padding: 5px 12px; margin-top: 6px;
-    }
+    .stt-tag { font-size: 0.72rem; opacity: 0.85; margin-bottom: 3px; }
+    .tag-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; margin: 2px 3px; border-radius: 14px; font-size: 0.82rem;
+               font-weight: 600; cursor: pointer; border: 1px solid transparent; text-decoration: none; vertical-align: middle; transition: 0.15s; }
+    .tag-zone { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; } .tag-zone:hover { background: #0284c7; color: #fff; }
+    .tag-lot { background: #dcfce7; color: #15803d; border-color: #bbf7d0; } .tag-lot:hover { background: #16a34a; color: #fff; }
+    .tag-pdf { background: #fef3c7; color: #b45309; border-color: #fde68a; } .tag-pdf:hover { background: #d97706; color: #fff; }
+    .tag-choix { background: #fff; color: var(--afi-blue); border: 1px solid var(--afi-blue); padding: 5px 12px; margin-top: 6px; }
     .tag-choix:hover { background: var(--afi-blue); color: #fff; }
-    .feedback-row {
-      display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 6px;
-      border-top: 1px dashed var(--border); font-size: 0.76rem; color: var(--muted);
-    }
-    .fb-btn {
-      border: 1px solid var(--border); background: #f8fafc; border-radius: 12px;
-      padding: 2px 8px; cursor: pointer; font-size: 0.75rem;
-    }
-    .fb-btn:hover { background: #e2e8f0; }
-    .fb-btn.selected { background: #dbeafe; border-color: var(--afi-blue); font-weight: 600; }
-    .url-box { padding: 10px 14px; border-top: 1px solid var(--border); background: #f8fafc; }
-    .url-box summary { font-size: 0.78rem; font-weight: 600; color: var(--afi-navy); cursor: pointer; }
-    .url-box input { margin-top: 6px; font-size: 0.78rem; padding: 5px 8px; }
-    .url-box button { margin-top: 6px; width: 100%; padding: 6px; border-radius: 8px; border: none; background: var(--afi-cyan); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.78rem; }
-    .tts-karaoke {
-      display: none; margin-top: 8px; padding: 10px 12px; border-radius: 10px;
-      background: #f0f9ff; border: 1px solid #bae6fd; font-size: 0.88rem; line-height: 1.7;
-    }
-    .tts-karaoke-title { font-size: 0.72rem; font-weight: 700; color: var(--afi-blue); margin-bottom: 4px; }
-    .tts-word { padding: 1px 2px; border-radius: 4px; transition: background 0.08s; }
-    .tts-word.spoken { color: #475569; }
-    .tts-word.active { background: #fde047; color: #0f172a; font-weight: 700; box-shadow: 0 0 0 2px #fde047; }
-
-    .composer {
-      padding: 14px 18px; background: #fff; border-top: 1px solid var(--border);
-      display: flex; gap: 8px; align-items: center;
-    }
-    .composer input {
-      flex: 1; padding: 11px 14px; border: 1px solid var(--border);
-      border-radius: 24px; font-size: 0.94rem;
-    }
-    .btn-icon {
-      width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border);
-      background: #f8fafc; cursor: pointer; font-size: 1.1rem; display: grid; place-items: center;
-    }
+    .feedback-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 0.76rem; color: var(--muted); }
+    .fb-btn { border: 1px solid var(--border); background: #f8fafc; border-radius: 12px; padding: 3px 9px; cursor: pointer; font-size: 0.76rem; }
+    .fb-btn:hover { background: #e2e8f0; } .fb-btn.selected { background: #dbeafe; border-color: var(--afi-blue); font-weight: 600; }
+    .fb-comment { display: none; margin-top: 6px; gap: 6px; } .fb-comment input { flex: 1; }
+    .notice { display: none; font-size: 0.72rem; color: var(--warn); margin-top: 4px; }
+    .typing { font-size: 0.85rem; color: var(--muted); font-style: italic; }
+    .form-card { margin-top: 8px; border: 1px solid #bae6fd; background: #f0f9ff; border-radius: 10px; padding: 10px; font-size: 0.84rem; }
+    .form-card h4 { color: var(--afi-navy); margin-bottom: 6px; }
+    .form-card label { display: block; margin-top: 6px; font-size: 0.76rem; color: var(--muted); }
+    .form-card .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .form-card .warn { color: var(--warn); font-size: 0.75rem; margin: 6px 0; }
+    .form-card button { margin-top: 8px; padding: 7px 14px; border-radius: 8px; border: none; background: var(--afi-blue); color: #fff; font-weight: 600; cursor: pointer; }
+    .form-card button:disabled { opacity: 0.5; }
+    .composer { padding: 12px 14px; background: #fff; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
+    .composer input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid var(--border); border-radius: 24px; font-size: 0.94rem; }
+    .btn-icon { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; border: 1px solid var(--border); background: #f8fafc; cursor: pointer; font-size: 1.1rem; display: grid; place-items: center; }
     .btn-icon.recording { background: #fee2e2; border-color: #ef4444; animation: pulse 1s infinite; }
-    .btn-send {
-      padding: 10px 20px; border-radius: 24px; border: none;
-      background: var(--afi-blue); color: #fff; font-weight: 600; cursor: pointer;
-    }
+    .btn-send { padding: 10px 18px; border-radius: 24px; border: none; background: var(--afi-blue); color: #fff; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
-    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.08);} }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    .modal { position: fixed; inset: 0; background: rgba(12,35,64,0.55); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+    .modal .box { background: #fff; border-radius: 14px; max-width: 420px; padding: 20px; font-size: 0.9rem; line-height: 1.5; }
+    .modal .box h3 { color: var(--afi-navy); margin-bottom: 8px; }
+    .modal .box .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+    .modal .box button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-weight: 600; }
+    .modal .box button.primary { background: var(--afi-blue); color: #fff; border-color: var(--afi-blue); }
+    footer { font-size: 0.7rem; color: var(--muted); text-align: center; padding: 4px; background: #fff; }
+    footer a { color: var(--muted); }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <img src="/static/dalila.png" alt="Dalila AFI" />
-      <div>
-        <h1>Dalila — Assistante IA AFI</h1>
-        <p id="subtitle">Votre conseillère pour l'investissement industriel en Tunisie</p>
-      </div>
+      <img src="/static/dalila.png" alt="Dalila" />
+      <div><h1 id="title">Dalila — Assistante IA AFI</h1><p id="subtitle"></p></div>
     </div>
-    <div class="lang-switch">
-      <button class="lang-btn" id="ttsToggle" onclick="toggleTTS()" title="Activer/Couper la lecture vocale">🔇 Voix OFF</button>
-      <select id="langSelect" onchange="setLang(this.value)" style="width:auto;background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.35);font-weight:600;">
-        <option value="fr" style="color:#000">🇫🇷 Français</option>
-        <option value="tn" style="color:#000">🇹🇳 Derja (Tunisien)</option>
-        <option value="ar" style="color:#000">عربي (Arabe)</option>
-        <option value="en" style="color:#000">🇬🇧 English</option>
-      </select>
+    <div class="controls">
+      <button class="ctl" id="ttsToggle" onclick="toggleTTS()" title="Lecture vocale">🔇</button>
+      <button class="ctl" id="convToggle" onclick="toggleConversation()" title="Conversation vocale continue">🗣️</button>
+      <select class="ctl" id="langSelect" onchange="setLang(this.value)" aria-label="Langue"></select>
     </div>
   </header>
 
@@ -199,434 +117,413 @@
     <aside>
       <div class="sidebar-head">
         <h2 id="sidebarTitle">Zones industrielles AFI</h2>
-        <div class="filter-row">
-          <select id="gouvFilter" onchange="loadZones()">
-            <option value="">Tous les gouvernorats</option>
-          </select>
-        </div>
+        <select id="gouvFilter" onchange="loadZones()"><option value="" id="allGouv">—</option></select>
       </div>
       <div class="zones-list" id="zonesList"></div>
-      <details class="url-box">
-        <summary>🔗 Ajouter une URL source (BF14)</summary>
-        <input type="text" id="sourceUrlInput" placeholder="https://..." />
-        <button type="button" onclick="addSourceUrl()">Indexer l'URL</button>
-        <div id="urlStatus" style="font-size:0.72rem;margin-top:4px;color:var(--muted);"></div>
-      </details>
     </aside>
 
     <main>
-      <div class="quick-prompts">
-        <button class="chip" onclick="sendQuick('Je veux créer une unité de transformation d\'huile d\'olive. J\'ai besoin d\'environ 3 000 m² près de Sfax.')">🫒 Huile d'olive Sfax (3000 m²)</button>
-        <button class="chip" onclick="sendQuick('Which region gives me the best incentives?')">🌍 Best incentives (EN)</button>
-        <button class="chip" onclick="sendQuick('ما هي الوثائق المطلوبة لتقديم الطلب؟')">📄 الوثائق المطلوبة (AR)</button>
-        <button class="chip" onclick="sendQuick('Nheb terrain sghir fi Bizerte budget 100000dt')">💬 Tunisien / Arabizi</button>
-      </div>
-
-      <div class="messages" id="messages">
-        <div class="msg bot">
-          <img class="avatar" src="/static/dalila.png" alt="Dalila" />
-          <div class="bubble">
-            Bonjour ! Je suis <strong>Dalila</strong>, votre assistante IA à l'Agence Foncière Industrielle (AFI).<br>
-            Décrivez-moi votre projet (secteur, superficie en m², région souhaitée) et je vous aiderai à trouver le lot idéal, estimer les aides de l'État et préparer votre dossier.
-          </div>
-        </div>
-      </div>
-
+      <div class="quick-prompts" id="quickPrompts"></div>
+      <div class="messages" id="messages" aria-live="polite"></div>
       <form class="composer" onsubmit="handleSubmit(event)">
-        <button type="button" class="btn-icon" id="micBtn" onclick="toggleVoice()" title="Reconnaissance vocale">🎤</button>
-        <input type="text" id="chatInput" placeholder="Décrivez votre projet industriel (FR / AR / EN / Tunisien)..." autocomplete="off" />
-        <button type="submit" class="btn-send" id="sendBtn">Envoyer</button>
+        <button type="button" class="btn-icon" id="micBtn" onclick="toggleVoice()" title="Micro">🎤</button>
+        <input type="text" id="chatInput" maxlength="500" autocomplete="off" />
+        <button type="submit" class="btn-send" id="sendBtn">➤</button>
       </form>
+      <footer><span id="footerTxt"></span> · <a href="/admin">Espace agent AFI</a></footer>
     </main>
   </div>
 
+  <div class="modal" id="consentModal" role="dialog" aria-modal="true">
+    <div class="box">
+      <h3 id="consentTitle"></h3>
+      <p id="consentText"></p>
+      <div class="actions">
+        <button onclick="answerConsent(false)" id="consentNo"></button>
+        <button class="primary" onclick="answerConsent(true)" id="consentYes"></button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    let currentLang = 'fr';
-    let ttsEnabled = false;
-    let sessionId = localStorage.getItem('dalila_session') || crypto.randomUUID();
-    localStorage.setItem('dalila_session', sessionId);
-
-    const VOICE_MAP = {
-      fr: 'fr-FR', tn: 'ar-TN', ar: 'ar-SA', en: 'en-US'
+    // ── Langues (8) et textes d'interface ────────────────────────────────────
+    const LANGS = {
+      tn: { name: '🇹🇳 Tounsi', voice: 'ar-TN', rtl: false },
+      fr: { name: '🇫🇷 Français', voice: 'fr-FR', rtl: false },
+      en: { name: '🇬🇧 English', voice: 'en-US', rtl: false },
+      ar: { name: 'العربية', voice: 'ar-SA', rtl: true },
+      dz: { name: '🇩🇿 Dziri', voice: 'ar-DZ', rtl: true },
+      ly: { name: '🇱🇾 Libi', voice: 'ar-LY', rtl: true },
+      de: { name: '🇩🇪 Deutsch', voice: 'de-DE', rtl: false },
+      tr: { name: '🇹🇷 Türkçe', voice: 'tr-TR', rtl: false },
     };
-
-    const UI_TEXT = {
-      fr: { subtitle: "Votre conseillère pour l'investissement industriel en Tunisie", sidebarTitle: "Zones industrielles AFI", placeholder: "Décrivez votre projet industriel (FR / AR / EN / Derja)...", send: "Envoyer" },
-      tn: { subtitle: "دليلة — مستشارتك للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية AFI", placeholder: "احكيلي على مشروعك (دارجة / عربي / Arabizi)...", send: "إرسال" },
-      ar: { subtitle: "مستشارتك الذكية للاستثمار الصناعي في تونس", sidebarTitle: "المناطق الصناعية للوكالة", placeholder: "صف مشروعك الصناعي (المساحة، الولاية، النشاط)...", send: "إرسال" },
-      en: { subtitle: "Your AI advisor for industrial investment in Tunisia", sidebarTitle: "AFI Industrial Zones", placeholder: "Describe your industrial project (area, region, activity)...", send: "Send" }
+    const T = {
+      fr: { sub: "Votre conseillère pour l'investissement industriel en Tunisie", side: 'Zones industrielles AFI', all: 'Tous les gouvernorats',
+            ph: 'Votre question, à l\'écrit ou au micro (500 caractères max.)', welcome: "Bonjour ! Je suis **Dalila**, l'assistante de l'Agence Foncière Industrielle. Décrivez votre projet (secteur, superficie, région) ou le document dont vous avez besoin : je vous oriente, dans votre langue, à l'écrit ou à la voix.",
+            useful: 'Utile ?', yes: '👍 Oui', no: '👎 Non', listen: '🔊 Écouter', stop: '⏹️', heard: '🎤 Texte reconnu', comment: 'Commentaire (facultatif)', send: 'Envoyer',
+            thinking: 'Dalila réfléchit…', err: "Le service est momentanément indisponible. Réessayez ou contactez l'AFI au +216 71 124 260.",
+            consentT: 'Autoriser le micro ?', consentP: "Votre voix est transcrite en texte pour répondre à votre question. L'audio n'est pas conservé. Vous pouvez couper le micro à tout moment.",
+            ok: 'Autoriser', cancel: 'Refuser', footer: 'Les chiffres, prix et disponibilités viennent des données AFI.', noMic: 'Micro non disponible sur ce navigateur.',
+            formTitle: "Brouillon de demande d'acquisition", formConfirm: "Je confirme ces informations et je déposerai moi-même la demande", formBtn: 'Confirmer le brouillon', formDone: '✅ Brouillon confirmé. ', company: 'Raison sociale', jobs: 'Emplois prévus', invest: 'Investissement (DT)',
+            q: ["Je cherche un terrain de 3000 m² près d'un port", 'La banque me demande un papier pour mon prêt', 'n7eb terrain f Sfax', 'Quelles pièces pour acheter un lot ?', '3andi projet sardine'] },
+      tn: { sub: 'Dalila, el mosta4ara mte3ek fel istithmar sina3i', side: 'Zones industrielles AFI', all: 'Les gouvernorats lkol',
+            ph: 'Ekteb walla a7ki fel micro...', welcome: "Aslema ! Ena **Dalila**, l'assistante mta3 l'AFI. A7kili 3al machrou3 mte3ek (khedma, superficie, jiha) walla 3al war9a elli t7ebha, w nwajjhek.",
+            useful: 'Nafa3tek ?', yes: '👍 Ey', no: '👎 Le', listen: '🔊 Isma3', stop: '⏹️', heard: '🎤 Elli fhemtou', comment: 'Mola7tha (ken t7eb)', send: 'Ab3ath',
+            thinking: 'Dalila tkhammem…', err: "El service mouch mawjoud tawa. 3awed walla ettasel bel AFI : +216 71 124 260.",
+            consentT: 'Na7el el micro ?', consentP: "Sawtek yetbaddel l'ktiba bech njaweb. El audio ma yetkhazench. Tnajjem tsakker el micro wa9t ma t7eb.",
+            ok: 'Ey', cancel: 'Le', footer: "El ar9am w les prix men données l'AFI.", noMic: 'El micro mouch mawjoud fel navigateur hedha.',
+            formTitle: 'Brouillon mta3 demande d\'acquisition', formConfirm: 'N2akked el ma3loumet w nheb nqaddem el demande b rou7i', formBtn: 'N2akked', formDone: '✅ T2akked. ', company: 'Esm chirka', jobs: 'Postet el khedma', invest: 'Istithmar (DT)',
+            q: ['n7eb terrain f Sfax', 'el bank t7eb war9a lel 9ardh', '3andi projet sardine', 'chnowa el wra9 bech nechri 9at3a ?'] },
+      ar: { sub: 'مستشارتك للاستثمار الصناعي في تونس', side: 'المناطق الصناعية', all: 'كل الولايات',
+            ph: 'اكتب سؤالك أو استعمل الميكروفون', welcome: 'مرحبا! أنا **دليلة**، مساعدة الوكالة العقارية الصناعية. صف مشروعك (النشاط، المساحة، الجهة) أو الوثيقة التي تحتاجها وسأوجهك.',
+            useful: 'هل أفادتك الإجابة؟', yes: '👍 نعم', no: '👎 لا', listen: '🔊 استمع', stop: '⏹️', heard: '🎤 النص المسموع', comment: 'تعليق (اختياري)', send: 'إرسال',
+            thinking: 'دليلة تفكر…', err: 'الخدمة غير متاحة حاليا. حاول مجددا أو اتصل بالوكالة: 216 71 124 260+',
+            consentT: 'السماح باستعمال الميكروفون؟', consentP: 'يتم تحويل صوتك إلى نص للإجابة عن سؤالك. لا يتم حفظ التسجيل. يمكنك إيقاف الميكروفون في أي وقت.',
+            ok: 'سماح', cancel: 'رفض', footer: 'الأرقام والأسعار من بيانات الوكالة.', noMic: 'الميكروفون غير متوفر في هذا المتصفح.',
+            formTitle: 'مسودة مطلب اقتناء', formConfirm: 'أؤكد هذه المعطيات وسأودع المطلب بنفسي', formBtn: 'تأكيد المسودة', formDone: '✅ تم التأكيد. ', company: 'اسم الشركة', jobs: 'مواطن الشغل', invest: 'الاستثمار (د)',
+            q: ['أريد قطعة أرض في سوسة', 'البنك طلب مني ورقة للقرض', 'ما هي الوثائق المطلوبة لاقتناء مقسم؟'] },
+      en: { sub: 'Your advisor for industrial investment in Tunisia', side: 'AFI industrial zones', all: 'All governorates',
+            ph: 'Type or speak your question', welcome: "Hello! I'm **Dalila**, the assistant of the Industrial Land Agency (AFI). Describe your project (sector, area, region) or the document you need and I'll guide you.",
+            useful: 'Helpful?', yes: '👍 Yes', no: '👎 No', listen: '🔊 Listen', stop: '⏹️', heard: '🎤 Recognised text', comment: 'Comment (optional)', send: 'Send',
+            thinking: 'Dalila is thinking…', err: 'The service is temporarily unavailable. Please retry or call AFI on +216 71 124 260.',
+            consentT: 'Allow the microphone?', consentP: 'Your voice is transcribed to answer your question. The audio is not stored. You can turn the microphone off at any time.',
+            ok: 'Allow', cancel: 'Decline', footer: 'Figures, prices and availability come from AFI data.', noMic: 'Microphone not available in this browser.',
+            formTitle: 'Draft purchase application', formConfirm: 'I confirm this information and will submit the application myself', formBtn: 'Confirm draft', formDone: '✅ Draft confirmed. ', company: 'Company name', jobs: 'Planned jobs', invest: 'Investment (TND)',
+            q: ['I need a 5000 m2 plot near a port, cheapest', 'The bank asks me for a paper for my loan', 'What documents do I need to buy a plot?'] },
+      de: { sub: 'Ihre Beraterin für Industrieinvestitionen in Tunesien', side: 'AFI-Industriegebiete', all: 'Alle Gouvernements',
+            ph: 'Frage schreiben oder sprechen', welcome: 'Hallo! Ich bin **Dalila**, die Assistentin der AFI. Beschreiben Sie Ihr Projekt (Branche, Fläche, Region) oder das benötigte Dokument.',
+            useful: 'Hilfreich?', yes: '👍 Ja', no: '👎 Nein', listen: '🔊 Anhören', stop: '⏹️', heard: '🎤 Erkannter Text', comment: 'Kommentar (optional)', send: 'Senden',
+            thinking: 'Dalila denkt nach…', err: 'Der Dienst ist vorübergehend nicht verfügbar. Bitte erneut versuchen oder AFI anrufen: +216 71 124 260.',
+            consentT: 'Mikrofon erlauben?', consentP: 'Ihre Stimme wird in Text umgewandelt. Die Aufnahme wird nicht gespeichert. Sie können das Mikrofon jederzeit ausschalten.',
+            ok: 'Erlauben', cancel: 'Ablehnen', footer: 'Zahlen, Preise und Verfügbarkeiten stammen aus AFI-Daten.', noMic: 'Kein Mikrofon in diesem Browser.',
+            formTitle: 'Entwurf eines Kaufantrags', formConfirm: 'Ich bestätige die Angaben und reiche den Antrag selbst ein', formBtn: 'Entwurf bestätigen', formDone: '✅ Bestätigt. ', company: 'Firmenname', jobs: 'Arbeitsplätze', invest: 'Investition (TND)',
+            q: ['Ich suche ein Grundstück in der Nähe eines Hafens', 'Die Bank verlangt ein Dokument für meinen Kredit'] },
+      tr: { sub: "Tunus'ta sanayi yatırımı danışmanınız", side: 'AFI sanayi bölgeleri', all: 'Tüm vilayetler',
+            ph: 'Sorunuzu yazın veya söyleyin', welcome: "Merhaba! Ben **Dalila**, AFI'nin asistanıyım. Projenizi (sektör, alan, bölge) veya ihtiyacınız olan belgeyi anlatın.",
+            useful: 'Faydalı mı?', yes: '👍 Evet', no: '👎 Hayır', listen: '🔊 Dinle', stop: '⏹️', heard: '🎤 Tanınan metin', comment: 'Yorum (isteğe bağlı)', send: 'Gönder',
+            thinking: 'Dalila düşünüyor…', err: "Hizmet geçici olarak kullanılamıyor. Tekrar deneyin veya AFI'yi arayın: +216 71 124 260.",
+            consentT: 'Mikrofona izin verilsin mi?', consentP: 'Sesiniz metne dönüştürülür. Kayıt saklanmaz. Mikrofonu istediğiniz zaman kapatabilirsiniz.',
+            ok: 'İzin ver', cancel: 'Reddet', footer: 'Rakamlar, fiyatlar ve uygunluk AFI verilerinden gelir.', noMic: 'Bu tarayıcıda mikrofon yok.',
+            formTitle: 'Satın alma başvurusu taslağı', formConfirm: 'Bilgileri onaylıyorum ve başvuruyu kendim yapacağım', formBtn: 'Taslağı onayla', formDone: '✅ Onaylandı. ', company: 'Şirket adı', jobs: 'İstihdam', invest: 'Yatırım (TND)',
+            q: ['Liman yakınında bir arsa arıyorum', 'Bankam kredi için bir belge istiyor'] },
     };
+    T.dz = { ...T.ar, sub: 'دليلة، المستشارة تاعك في الاستثمار الصناعي', ph: 'اكتب ولا هدر في الميكروفون', welcome: 'مرحبا! أنا **دليلة** تاع AFI. احكيلي على المشروع تاعك ولا الورقة اللي حاب.', q: ['wach kayen terrain f Sousse', 'l\'bank rahi t7eb war9a 3la le crédit'] };
+    T.ly = { ...T.ar, sub: 'دليلة، مستشارتك في الاستثمار الصناعي', ph: 'اكتب ولا احكي في الميكروفون', welcome: 'مرحبا! أنا **دليلة** متاع AFI. احكيلي على مشروعك ولا الورقة اللي تبيها.', q: ['nebbi ardh fi Sfax', 'المصرف يبي ورقة للقرض'] };
+
+    let currentLang = 'fr', ttsEnabled = false, conversationMode = false, micConsent = null;
+    let sessionId = null, history = [], activeZone = null, currentAudio = null, recognition = null, mediaRecorder = null;
+    let serverStt = false;
+    try { sessionId = localStorage.getItem('dalila_session'); micConsent = localStorage.getItem('dalila_mic_consent'); } catch (e) {}
+    if (!sessionId) { sessionId = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); try { localStorage.setItem('dalila_session', sessionId); } catch (e) {} }
+
+    const t = (k) => (T[currentLang] || T.fr)[k] ?? T.fr[k];
 
     function setLang(lang) {
       currentLang = lang;
-      document.documentElement.lang = lang;
-      document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-      const t = UI_TEXT[lang] || UI_TEXT.fr;
-      document.getElementById('subtitle').textContent = t.subtitle;
-      document.getElementById('sidebarTitle').textContent = t.sidebarTitle;
-      document.getElementById('chatInput').placeholder = t.placeholder;
-      document.getElementById('sendBtn').textContent = t.send;
+      const rtl = LANGS[lang].rtl;
+      document.documentElement.lang = lang === 'tn' ? 'aeb' : lang === 'dz' ? 'arq' : lang === 'ly' ? 'ayl' : lang;
+      document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+      document.getElementById('subtitle').textContent = t('sub');
+      document.getElementById('sidebarTitle').textContent = t('side');
+      document.getElementById('allGouv').textContent = t('all');
+      document.getElementById('chatInput').placeholder = t('ph');
+      document.getElementById('footerTxt').textContent = t('footer');
+      const qp = document.getElementById('quickPrompts'); qp.innerHTML = '';
+      t('q').forEach(q => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = q; b.onclick = () => sendMessage(q); qp.appendChild(b); });
+      try { localStorage.setItem('dalila_lang', lang); } catch (e) {}
     }
 
-    let fallbackTimer = null;
-    let currentAudio = null;
-
-    function stopSpeech() {
-      if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
-      if (currentAudio) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-        currentAudio = null;
-      }
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-      document.querySelectorAll('.tts-karaoke').forEach(el => { el.style.display = 'none'; });
-    }
-
-    function toggleTTS() {
-      ttsEnabled = !ttsEnabled;
-      const btn = document.getElementById('ttsToggle');
-      btn.textContent = ttsEnabled ? '🔊 Voix ON' : '🔇 Voix OFF';
-      if (!ttsEnabled) stopSpeech();
-    }
-
-    function pickBestVoice(targetLang) {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      if (!voices.length) return { voice: null, fallbackNotice: null };
-
-      const exact = voices.find(v => v.lang.toLowerCase() === targetLang.toLowerCase());
-      if (exact) return { voice: exact, fallbackNotice: null };
-
-      // Pour le tunisien (tn), repli sur une voix arabe standard en le signalant (BF8)
-      if (currentLang === 'tn') {
-        const arVoice = voices.find(v => v.lang.toLowerCase().startsWith('ar'));
-        if (arVoice) {
-          return {
-            voice: arVoice,
-            fallbackNotice: `ℹ️ Pas de voix tunisienne native sur ce navigateur — lecture en arabe (${arVoice.lang}).`
-          };
-        }
-      }
-
-      const prefix = targetLang.split('-')[0].toLowerCase();
-      const partial = voices.find(v => v.lang.toLowerCase().startsWith(prefix));
-      return { voice: partial || null, fallbackNotice: null };
-    }
-
-    function cleanForSpeech(rawText) {
-      const isAr = ['ar', 'tn'].includes(currentLang) && /[\u0600-\u06FF]/.test(rawText);
-      return rawText
-        .replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]+:([^\]]+)\]\]/g, '$1')
-        .replace(/\[\[CHOIX:([^\]]+)\]\]/g, '')
-        .replace(/DT\s*\/\s*m²/gi, isAr ? ' دينار للمتر المربع ' : ' dinars par mètre carré ')
-        .replace(/\bm²\b/gi, isAr ? ' متر مربع ' : ' mètres carrés ')
-        .replace(/≤/g, isAr ? ' حتى ' : ' jusqu\'à ')
-        .replace(/[#*_`>|•—]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 700);
-    }
-
-    function buildKaraokeWords(karaokeEl, text, isArabic = false) {
-      const words = [];
-      const re = /\S+/g;
-      let m;
-      const body = karaokeEl.querySelector('.tts-karaoke-body');
-      body.innerHTML = '';
-      karaokeEl.dir = isArabic ? 'rtl' : 'ltr';
-      while ((m = re.exec(text)) !== null) {
-        const span = document.createElement('span');
-        span.className = 'tts-word';
-        span.textContent = m[0];
-        span.dataset.start = m.index;
-        span.dataset.end = m.index + m[0].length;
-        body.appendChild(span);
-        body.appendChild(document.createTextNode(' '));
-        words.push(span);
-      }
-      karaokeEl.style.display = 'block';
-      return words;
-    }
-
-    function highlightWordAt(words, index) {
-      words.forEach((w, i) => {
-        w.classList.toggle('active', i === index);
-        w.classList.toggle('spoken', i < index);
-      });
-    }
-
-    async function speakWithServerTTS(spokenText, langCode, words) {
-      try {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: spokenText, lang: langCode })
-        });
-        if (!res.ok) return false;
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        currentAudio = new Audio(url);
-        currentAudio.ontimeupdate = () => {
-          if (!currentAudio || !currentAudio.duration || !words.length) return;
-          const ratio = currentAudio.currentTime / currentAudio.duration;
-          const idx = Math.min(words.length - 1, Math.floor(ratio * words.length));
-          highlightWordAt(words, idx);
-        };
-        currentAudio.onended = () => {
-          words.forEach(w => { w.classList.remove('active'); w.classList.add('spoken'); });
-          URL.revokeObjectURL(url);
-          currentAudio = null;
-        };
-        await currentAudio.play();
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function speakText(rawText, force = false, noticeEl = null, karaokeEl = null) {
-      if (!ttsEnabled && !force) return;
-      stopSpeech();
-
-      const spokenText = cleanForSpeech(rawText);
-      if (!spokenText) return;
-
-      const hasArabic = /[\u0600-\u06FF]/.test(spokenText);
-      const effectiveLang = hasArabic ? 'ar' : currentLang;
-      const targetLang = hasArabic ? 'ar-SA' : (VOICE_MAP[currentLang] || 'fr-FR');
-      const words = karaokeEl ? buildKaraokeWords(karaokeEl, spokenText, hasArabic) : [];
-
-      const { voice, fallbackNotice } = pickBestVoice(targetLang);
-      if (noticeEl && fallbackNotice) {
-        noticeEl.textContent = fallbackNotice;
-        noticeEl.style.display = 'block';
-      }
-
-      // Si texte arabe sans voix arabe locale sur le navigateur (cas fréquent Windows), utiliser /api/tts !
-      const hasLocalArabicVoice = window.speechSynthesis && window.speechSynthesis.getVoices().some(v => v.lang.toLowerCase().startsWith('ar'));
-      if ((hasArabic && !hasLocalArabicVoice) || !window.speechSynthesis) {
-        if (noticeEl && hasArabic) {
-          noticeEl.textContent = '🔊 Lecture en arabe via synthèse vocale serveur.';
-          noticeEl.style.display = 'block';
-        }
-        const ok = await speakWithServerTTS(spokenText, effectiveLang, words);
-        if (ok) return;
-      }
-
-      if (!window.speechSynthesis) return;
-      let boundaryFired = false;
-      let fallbackIdx = 0;
-
-      const utter = new SpeechSynthesisUtterance(spokenText);
-      utter.lang = voice ? voice.lang : targetLang;
-      if (voice) utter.voice = voice;
-      utter.rate = 1.0;
-
-      utter.onboundary = (e) => {
-        if (!words.length) return;
-        boundaryFired = true;
-        if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
-        const idx = words.findIndex(w => e.charIndex >= Number(w.dataset.start) && e.charIndex <= Number(w.dataset.end));
-        if (idx !== -1) highlightWordAt(words, idx);
-      };
-
-      if (words.length) {
-        highlightWordAt(words, 0);
-        fallbackTimer = setInterval(() => {
-          if (boundaryFired) return;
-          fallbackIdx++;
-          if (fallbackIdx < words.length) highlightWordAt(words, fallbackIdx);
-        }, 380);
-      }
-
-      utter.onend = utter.onerror = () => {
-        if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
-        words.forEach(w => { w.classList.remove('active'); w.classList.add('spoken'); });
-      };
-
-      window.speechSynthesis.speak(utter);
-    }
-
-    async function sendFeedback(logId, useful, btn) {
-      const parent = btn.parentElement;
-      parent.querySelectorAll('.fb-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      await fetch('/api/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ log_id: logId, session_id: sessionId, useful })
-      });
-    }
-
-    async function addSourceUrl() {
-      const url = document.getElementById('sourceUrlInput').value.trim();
-      const status = document.getElementById('urlStatus');
-      if (!url) return;
-      status.textContent = 'Lecture en cours...';
-      try {
-        const res = await fetch('/api/sources/url', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url })
-        });
-        const data = await res.json();
-        status.textContent = res.ok ? `✅ Ajouté (${data.chars} car.)` : `❌ ${data.detail}`;
-      } catch (e) {
-        status.textContent = '❌ Erreur réseau';
-      }
-    }
-
-    async function loadGovernorates() {
-      const res = await fetch('/api/governorates');
-      const data = await res.json();
-      const sel = document.getElementById('gouvFilter');
-      data.forEach(g => {
-        const opt = document.createElement('option');
-        opt.value = g.fr;
-        opt.textContent = `${g.fr} — ${g.ar}`;
-        sel.appendChild(opt);
-      });
-    }
-
-    async function loadZones() {
-      const gouv = document.getElementById('gouvFilter').value;
-      const url = `/api/zones?available_only=true&limit=25${gouv ? '&gouv=' + encodeURIComponent(gouv) : ''}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const list = document.getElementById('zonesList');
-      list.innerHTML = '';
-      data.zones.forEach(z => {
-        const div = document.createElement('div');
-        div.className = 'zone-card';
-        div.onclick = () => sendQuick(`Donne-moi les détails de la zone ${z.zone_libelle_francais} (code ${z.code_zone})`);
-        div.innerHTML = `
-          <div class="title">${z.zone_libelle_francais || z.zone_libelle_arabe}</div>
-          <div class="meta">
-            <span>${z.gouvernorat_fr}</span>
-            <span><strong>${z.lots_disponibles}</strong> lots · ${z.prixunitaire ? z.prixunitaire + ' DT/m²' : 'N/C'}</span>
-          </div>
-          ${z.is_dev_reg ? '<span class="badge">Dév. Régional (Aides APII)</span>' : ''}
-        `;
-        list.appendChild(div);
-      });
-    }
-
-    function renderInteractiveTags(html) {
-      const esc = (s) => s.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    // ── Rendu des réponses : balises cliquables (BF5) ────────────────────────
+    function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    function renderTags(html) {
       return html
-        .replace(/\[\[ZONE:([^:\]]+):([^\]]+)\]\]/g, (_, id, name) =>
-          `<button type="button" class="tag-btn tag-zone" onclick="sendQuick('Donne-moi les détails de la zone ${esc(name)} (code ${esc(id)})')">📍 ${name}</button>`
-        )
-        .replace(/\[\[LOT:([^:\]]+):([^\]]+)\]\]/g, (_, id, name) =>
-          `<button type="button" class="tag-btn tag-lot" onclick="sendQuick('Quelles sont les démarches pour le ${esc(name)} (ID ${esc(id)}) ?')">📦 ${name}</button>`
-        )
-        .replace(/\[\[PDF:([^:\]]+):([^\]]+)\]\]/g, (_, url, label) =>
-          `<a class="tag-btn tag-pdf" href="${url}" target="_blank" rel="noopener">📄 ${label}</a>`
-        )
-        .replace(/\[\[CHOIX:([^\]]+)\]\]/g, (_, text) =>
-          `<button type="button" class="tag-btn tag-choix" onclick="sendQuick('${esc(text)}')">👉 ${text}</button>`
-        );
+        .replace(/\[\[ZONE:(\d+):([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-zone" data-zone="${escAttr(id)}" data-name="${escAttr(name)}">📍 ${name}</button>`)
+        .replace(/\[\[LOT:(\d+):([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-lot" data-lot="${escAttr(id)}" data-name="${escAttr(name)}">📦 ${name}</button>`)
+        .replace(/\[\[PDF:(\/api\/pdf\/[^:\]]+):([^\]]+)\]\]/g, (_, url, label) => `<a class="tag-btn tag-pdf" href="${escAttr(url)}" target="_blank" rel="noopener">📄 ${label}</a>`)
+        .replace(/\[\[CHOIX:([^\]]+)\]\]/g, (_, txt) => `<button type="button" class="tag-btn tag-choix" data-choice="${escAttr(txt)}">👉 ${txt}</button>`)
+        .replace(/\[\[FORM:(\d+)\]\]/g, (_, id) => `<div class="form-card" data-form="${id}">…</div>`);
     }
+    const ZONE_ASK = { fr: n => `Détails de la zone ${n}`, tn: n => `3tini tafasil el zone ${n}`, ar: n => `تفاصيل المنطقة ${n}`, en: n => `Details of zone ${n}`,
+                       de: n => `Details zum Gebiet ${n}`, tr: n => `${n} bölgesinin ayrıntıları`, dz: n => `تفاصيل المنطقة ${n}`, ly: n => `تفاصيل المنطقة ${n}` };
+    const LOT_ASK = { fr: n => `Je suis intéressé par le ${n} : démarches et prix ?`, tn: n => `3ajebni ${n} : chnowa el ijra2et w soum ?`, ar: n => `أنا مهتم بـ ${n}: ما الإجراءات والسعر؟`,
+                      en: n => `I'm interested in ${n}: procedure and price?`, de: n => `Ich interessiere mich für ${n}: Verfahren und Preis?`, tr: n => `${n} ile ilgileniyorum: işlemler ve fiyat?`,
+                      dz: n => `أنا مهتم بـ ${n}: واش الإجراءات والسعر؟`, ly: n => `أنا مهتم بـ ${n}: شن الإجراءات والسعر؟` };
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('.tag-btn'); if (!b) return;
+      if (b.dataset.zone) { activeZone = { code_zone: +b.dataset.zone, nom: b.dataset.name }; sendMessage((ZONE_ASK[currentLang] || ZONE_ASK.fr)(`${b.dataset.name} (code ${b.dataset.zone})`)); }
+      else if (b.dataset.lot) sendMessage((LOT_ASK[currentLang] || LOT_ASK.fr)(`${b.dataset.name} (lot_id ${b.dataset.lot})`));
+      else if (b.dataset.choice) sendMessage(b.dataset.choice);
+    });
 
-    function appendMessage(role, text, meta = '', logId = null) {
+    function appendMessage(role, text, opts = {}) {
       const wrap = document.getElementById('messages');
       const div = document.createElement('div');
       div.className = `msg ${role}`;
-      const avatar = role === 'bot'
-        ? `<img class="avatar" src="/static/dalila.png" alt="Dalila" />`
-        : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">U</div>`;
-      const html = role === 'bot' ? renderInteractiveTags(marked.parse(text)) : text.replace(/</g, '&lt;');
-      const fbHtml = role === 'bot'
-        ? `<div class="tts-karaoke"><div class="tts-karaoke-title">🎙️ Lecture en cours :</div><div class="tts-karaoke-body"></div></div>
-           <div class="feedback-row">
-             <button type="button" class="fb-btn" onclick="speakMessage(this)">🔊 Écouter</button>
-             <button type="button" class="fb-btn" onclick="stopSpeech()">⏹️ Stop</button>
-             <span style="margin-inline-start:auto;">Utile ?</span>
-             <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, true, this)">👍 Oui</button>
-             <button type="button" class="fb-btn" onclick="sendFeedback(${logId || 'null'}, false, this)">👎 Non</button>
-           </div>
-           <div class="tts-notice" style="display:none;font-size:0.72rem;color:#b45309;margin-top:4px;"></div>`
-        : '';
-      div.innerHTML = `${avatar}<div class="bubble">${html}${meta ? `<div class="mode-tag">${meta}</div>` : ''}${fbHtml}</div>`;
-      if (role === 'bot') div.dataset.rawText = text;
+      const avatar = role === 'bot' ? `<img class="avatar" src="/static/dalila.png" alt="Dalila" />`
+                                    : `<div class="avatar" style="background:#154c8a;color:#fff;display:grid;place-items:center;font-weight:700;">🙂</div>`;
+      let html;
+      if (role === 'bot') {
+        html = renderTags(DOMPurify.sanitize(marked.parse(text || ''), { ADD_ATTR: ['target'] }));
+      } else {
+        html = (opts.heard ? `<div class="stt-tag">${t('heard')} :</div>` : '') + String(text).replace(/</g, '&lt;');
+      }
+      const dir = /[؀-ۿ]/.test(text || '') ? 'rtl' : 'ltr';
+      const extra = role === 'bot' && !opts.welcome ? `
+        <div class="mode-tag">${opts.meta || ''}</div>
+        <div class="feedback-row">
+          <button type="button" class="fb-btn" data-act="listen">${t('listen')}</button>
+          <button type="button" class="fb-btn" data-act="stop">${t('stop')}</button>
+          <span style="margin-inline-start:auto;">${t('useful')}</span>
+          <button type="button" class="fb-btn" data-act="yes">${t('yes')}</button>
+          <button type="button" class="fb-btn" data-act="no">${t('no')}</button>
+        </div>
+        <div class="fb-comment"><input type="text" placeholder="${escAttr(t('comment'))}" maxlength="300" /><button type="button" class="fb-btn" data-act="sendcomment">${t('send')}</button></div>
+        <div class="notice"></div>` : '';
+      div.innerHTML = `${avatar}<div class="bubble" dir="${dir}">${html}${extra}</div>`;
+      div.dataset.raw = text || '';
+      div.dataset.lang = opts.lang || currentLang;
+      if (opts.logId) div.dataset.logId = opts.logId;
       wrap.appendChild(div);
+      div.querySelectorAll('.form-card').forEach(loadForm);
       wrap.scrollTop = wrap.scrollHeight;
       return div;
     }
 
-    function speakMessage(btn) {
-      const msgDiv = btn.closest('.msg');
-      const raw = msgDiv?.dataset.rawText || '';
-      const noticeEl = msgDiv?.querySelector('.tts-notice');
-      const karaokeEl = msgDiv?.querySelector('.tts-karaoke');
-      speakText(raw, true, noticeEl, karaokeEl);
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('.fb-btn[data-act]'); if (!b) return;
+      const msg = b.closest('.msg'); const act = b.dataset.act;
+      if (act === 'listen') speak(msg, true);
+      else if (act === 'stop') stopSpeech();
+      else if (act === 'yes' || act === 'no') {
+        msg.querySelectorAll('.fb-btn[data-act=yes],.fb-btn[data-act=no]').forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected');
+        await postFeedback(msg, act === 'yes', '');
+        if (act === 'no') msg.querySelector('.fb-comment').style.display = 'flex';
+      } else if (act === 'sendcomment') {
+        const inp = msg.querySelector('.fb-comment input');
+        await postFeedback(msg, false, inp.value); msg.querySelector('.fb-comment').style.display = 'none';
+      }
+    });
+    async function postFeedback(msg, useful, comment) {
+      try { await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ log_id: msg.dataset.logId ? +msg.dataset.logId : null, session_id: sessionId, useful, comment }) }); } catch (e) {}
     }
 
-    async function sendMessage(text) {
-      if (!text.trim()) return;
-      appendMessage('user', text);
-      const input = document.getElementById('chatInput');
-      const btn = document.getElementById('sendBtn');
-      input.value = '';
-      btn.disabled = true;
-
+    // ── Demande d'acquisition préremplie (BF11) ──────────────────────────────
+    async function loadForm(el) {
       try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, session_id: sessionId, lang: currentLang })
-        });
+        const d = await (await fetch(`/api/demandes/${el.dataset.form}`)).json();
+        const x = d.donnees, p = x.projet || {};
+        el.innerHTML = `<h4>📝 ${t('formTitle')} n°${d.id}</h4>
+          <div>${x.zone ? `📍 ${x.zone.nom} (${x.zone.gouvernorat})` : ''} ${x.lot ? ` · 📦 Lot ${x.lot.numero} — ${x.lot.superficie_m2} m²` : ''}</div>
+          ${x.prix_dt_m2_base_afi ? `<div>💰 ${x.prix_dt_m2_base_afi} DT/m² ${x.cout_indicatif_dt ? `· ≈ ${x.cout_indicatif_dt} DT` : ''}</div>` : ''}
+          <label>${t('company')}</label><input type="text" name="raison_sociale" value="${escAttr(x.raison_sociale || '')}" />
+          <div class="row"><div><label>${t('jobs')}</label><input type="text" name="emplois" value="${escAttr(p.emplois ?? '')}" /></div>
+          <div><label>${t('invest')}</label><input type="text" name="investissement_dt" value="${escAttr(p.investissement_dt ?? '')}" /></div></div>
+          <div class="warn">⚠️ ${escAttr(x.avertissement)}</div>
+          <label style="display:flex;gap:6px;align-items:flex-start;color:var(--text)"><input type="checkbox" name="ok" style="width:auto;margin-top:3px" /> ${t('formConfirm')}</label>
+          <button type="button" disabled>${t('formBtn')}</button><div class="res" style="margin-top:6px"></div>`;
+        if (d.statut !== 'brouillon') { el.querySelector('button').remove(); el.querySelector('.res').textContent = t('formDone'); return; }
+        const cb = el.querySelector('input[name=ok]'), btn = el.querySelector('button');
+        cb.onchange = () => btn.disabled = !cb.checked;
+        btn.onclick = async () => {
+          const body = { confirmation: cb.checked, raison_sociale: el.querySelector('[name=raison_sociale]').value,
+                         projet: { emplois: el.querySelector('[name=emplois]').value, investissement_dt: el.querySelector('[name=investissement_dt]').value } };
+          const r = await fetch(`/api/demandes/${d.id}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          const j = await r.json(); btn.remove(); el.querySelector('.res').textContent = r.ok ? t('formDone') + (j.suite || '') : (j.detail || 'Erreur');
+        };
+      } catch (e) { el.textContent = ''; }
+    }
+
+    // ── Envoi d'un message (F01, F03, F04) ───────────────────────────────────
+    async function sendMessage(text, opts = {}) {
+      text = (text || '').trim().slice(0, 500); if (!text) return;
+      stopSpeech();
+      appendMessage('user', text, opts);
+      const input = document.getElementById('chatInput'); const btn = document.getElementById('sendBtn');
+      input.value = ''; btn.disabled = true;
+      const typing = document.createElement('div'); typing.className = 'typing'; typing.textContent = t('thinking');
+      document.getElementById('messages').appendChild(typing);
+      try {
+        const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, session_id: sessionId, lang: currentLang, history: history.slice(-20),
+                                 contexte: { page: 'carte_publique', zone_affichee: activeZone } }) });
         const data = await res.json();
-        const tools = data.tools_used && data.tools_used.length ? ` · outils: ${data.tools_used.join(', ')}` : '';
-        const msgEl = appendMessage('bot', data.reply, `Moteur: ${data.mode}${tools}`, data.log_id);
-        speakText(data.reply, false, msgEl.querySelector('.tts-notice'), msgEl.querySelector('.tts-karaoke'));
+        typing.remove();
+        if (!res.ok || !data.reply) throw new Error('bad');
+        history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
+        const tools = data.tools_used && data.tools_used.length ? ` · ${data.tools_used.join(', ')}` : '';
+        const msg = appendMessage('bot', data.reply, { logId: data.log_id, lang: data.lang, meta: `${data.lang} · ${data.mode}${tools} · ${data.duree_s}s` });
+        if (data.action && data.action.open_zone) highlightZone(data.action.open_zone);
+        speak(msg, false);
       } catch (e) {
-        appendMessage('bot', "Erreur de connexion au serveur Dalila.");
-      } finally {
-        btn.disabled = false;
-        input.focus();
+        typing.remove();
+        appendMessage('bot', t('err'), { welcome: true });   // BNF4 : jamais d'erreur brute
+        if (conversationMode) setTimeout(startListening, 800);
+      } finally { btn.disabled = false; }
+    }
+    function handleSubmit(e) { e.preventDefault(); sendMessage(document.getElementById('chatInput').value); }
+
+    // ── Lecture vocale (BF8, BF9) ────────────────────────────────────────────
+    function toggleTTS() {
+      ttsEnabled = !ttsEnabled;
+      document.getElementById('ttsToggle').classList.toggle('on', ttsEnabled);
+      document.getElementById('ttsToggle').textContent = ttsEnabled ? '🔊' : '🔇';
+      if (!ttsEnabled) stopSpeech();
+    }
+    function stopSpeech() {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+    async function speak(msg, force) {
+      if (!ttsEnabled && !force && !conversationMode) return;
+      stopSpeech();
+      const raw = msg.dataset.raw; const lang = msg.dataset.lang || currentLang;
+      const notice = msg.querySelector('.notice');
+      const done = () => { if (conversationMode) setTimeout(startListening, 400); };
+      try {
+        const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: raw, lang }) });
+        if (!res.ok) throw new Error('tts');
+        const n = res.headers.get('X-TTS-Notice');
+        if (n && notice) { notice.textContent = 'ℹ️ ' + decodeURIComponent(n); notice.style.display = 'block'; }
+        const url = URL.createObjectURL(await res.blob());
+        currentAudio = new Audio(url);
+        currentAudio.onended = () => { URL.revokeObjectURL(url); currentAudio = null; done(); };
+        await currentAudio.play();
+      } catch (e) {
+        // Repli : voix du navigateur (la réponse reste toujours disponible en texte)
+        if (!window.speechSynthesis) return done();
+        const clean = raw.replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]*:([^\]]+)\]\]/g, '$1').replace(/\[\[(?:CHOIX|FORM):([^\]]*)\]\]/g, '$1').replace(/[#*_`|>]/g, ' ').slice(0, 800);
+        const u = new SpeechSynthesisUtterance(clean); u.lang = LANGS[lang]?.voice || 'fr-FR'; u.onend = done;
+        window.speechSynthesis.speak(u);
       }
     }
 
-    function handleSubmit(e) {
-      e.preventDefault();
-      sendMessage(document.getElementById('chatInput').value);
+    // ── Micro (BF7, BF9, BF13, BNF8) ─────────────────────────────────────────
+    function askConsent() {
+      return new Promise((resolve) => {
+        if (micConsent === 'yes') return resolve(true);
+        document.getElementById('consentTitle').textContent = t('consentT');
+        document.getElementById('consentText').textContent = t('consentP');
+        document.getElementById('consentYes').textContent = t('ok');
+        document.getElementById('consentNo').textContent = t('cancel');
+        document.getElementById('consentModal').style.display = 'flex';
+        window._consentResolve = resolve;
+      });
     }
-
-    function sendQuick(text) {
-      sendMessage(text);
+    function answerConsent(ok) {
+      document.getElementById('consentModal').style.display = 'none';
+      micConsent = ok ? 'yes' : 'no'; try { localStorage.setItem('dalila_mic_consent', micConsent); } catch (e) {}
+      window._consentResolve && window._consentResolve(ok);
     }
-
-    // Reconnaissance vocale Web Speech API
-    let recognition = null;
-    function toggleVoice() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        alert("La reconnaissance vocale n'est pas supportée par ce navigateur (utilisez Chrome ou Edge).");
-        return;
-      }
-      const btn = document.getElementById('micBtn');
-      if (recognition) {
-        recognition.stop();
-        return;
-      }
-      recognition = new SpeechRec();
-      recognition.lang = currentLang === 'ar' ? 'ar-TN' : currentLang === 'en' ? 'en-US' : 'fr-FR';
-      recognition.interimResults = false;
-      btn.classList.add('recording');
-
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        document.getElementById('chatInput').value = transcript;
+    function isListening() { return !!recognition || (mediaRecorder && mediaRecorder.state === 'recording'); }
+    async function toggleVoice() {
+      if (isListening()) return stopListening();
+      if (!(await askConsent())) return;
+      startListening();
+    }
+    function toggleConversation() {
+      conversationMode = !conversationMode;
+      document.getElementById('convToggle').classList.toggle('on', conversationMode);
+      if (conversationMode) { askConsent().then(ok => { if (ok) startListening(); else toggleConversation(); }); }
+      else { stopListening(); }
+    }
+    function stopListening() {
+      if (recognition) { try { recognition.stop(); } catch (e) {} recognition = null; }
+      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+      document.getElementById('micBtn').classList.remove('recording');
+    }
+    function startListening() {
+      if (isListening() || micConsent !== 'yes') return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      // Dialectes maghrébins : la dictée serveur (Whisper) est privilégiée si elle est configurée
+      const preferServer = serverStt && (['tn', 'dz', 'ly'].includes(currentLang) || !SR);
+      if (preferServer) return startServerStt();
+      if (!SR) { appendMessage('bot', t('noMic'), { welcome: true }); return; }
+      recognition = new SR();
+      recognition.lang = LANGS[currentLang].voice;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      const btn = document.getElementById('micBtn'); btn.classList.add('recording');
+      let finalText = '';
+      recognition.onresult = (ev) => {
+        let interim = '';
+        for (const r of ev.results) { if (r.isFinal) finalText = r[0].transcript; else interim += r[0].transcript; }
+        document.getElementById('chatInput').value = finalText || interim;   // texte reconnu affiché avant traitement
       };
+      recognition.onerror = () => {};
       recognition.onend = () => {
-        btn.classList.remove('recording');
-        recognition = null;
+        btn.classList.remove('recording'); recognition = null;
+        const txt = finalText || document.getElementById('chatInput').value;
+        if (txt.trim()) sendMessage(txt, { heard: true });
+        else if (conversationMode) setTimeout(startListening, 600);
       };
       recognition.start();
     }
+    async function startServerStt() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = []; mediaRecorder = new MediaRecorder(stream);
+        const btn = document.getElementById('micBtn'); btn.classList.add('recording');
+        // Fin de phrase : silence détecté (analyse du volume) ou 12 s maximum
+        const ctx = new (window.AudioContext || window.webkitAudioContext)(); const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an); const buf = new Uint8Array(an.fftSize);
+        let lastVoice = Date.now(), started = Date.now(), spoke = false;
+        const timer = setInterval(() => {
+          an.getByteTimeDomainData(buf); let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+          if (peak > 12) { lastVoice = Date.now(); spoke = true; }
+          if ((spoke && Date.now() - lastVoice > 1300) || Date.now() - started > 12000) { if (mediaRecorder.state === 'recording') mediaRecorder.stop(); }
+        }, 120);
+        mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          clearInterval(timer); stream.getTracks().forEach(tr => tr.stop()); ctx.close(); btn.classList.remove('recording');
+          if (!spoke) { if (conversationMode) setTimeout(startListening, 600); return; }
+          const fd = new FormData(); fd.append('audio', new Blob(chunks, { type: 'audio/webm' }), 'voix.webm'); fd.append('lang', currentLang);
+          try {
+            const r = await fetch('/api/stt', { method: 'POST', body: fd }); const j = await r.json();
+            if (r.ok && j.text) { document.getElementById('chatInput').value = j.text; sendMessage(j.text, { heard: true }); }
+            else if (conversationMode) setTimeout(startListening, 600);
+          } catch (e) { if (conversationMode) setTimeout(startListening, 600); }
+        };
+        mediaRecorder.start();
+      } catch (e) { appendMessage('bot', t('noMic'), { welcome: true }); }
+    }
 
-    loadGovernorates();
-    loadZones();
+    // ── Carte des zones (barre latérale) ─────────────────────────────────────
+    async function loadGovernorates() {
+      const data = await (await fetch('/api/governorates')).json();
+      const sel = document.getElementById('gouvFilter');
+      data.forEach(g => { const o = document.createElement('option'); o.value = g.fr; o.textContent = `${g.fr} — ${g.ar}`; sel.appendChild(o); });
+    }
+    async function loadZones() {
+      const gouv = document.getElementById('gouvFilter').value;
+      const data = await (await fetch(`/api/zones?available_only=true&limit=40${gouv ? '&gouv=' + encodeURIComponent(gouv) : ''}`)).json();
+      const list = document.getElementById('zonesList'); list.innerHTML = '';
+      data.zones.forEach(z => {
+        const div = document.createElement('div'); div.className = 'zone-card'; div.id = 'zone-' + z.code_zone;
+        div.onclick = () => { activeZone = { code_zone: z.code_zone, nom: z.zone_libelle_francais }; sendMessage((ZONE_ASK[currentLang] || ZONE_ASK.fr)(`${z.zone_libelle_francais} (code ${z.code_zone})`)); };
+        div.innerHTML = `<div class="title"></div><div class="meta"><span>${z.gouvernorat_fr}</span><span><strong>${z.lots_disponibles}</strong> lots · ${z.prixunitaire ? z.prixunitaire + ' DT/m²' : '—'}</span></div>${z.is_dev_reg ? '<span class="badge">Dév. régional</span>' : ''}`;
+        div.querySelector('.title').textContent = currentLang === 'ar' && z.zone_libelle_arabe ? z.zone_libelle_arabe : z.zone_libelle_francais;
+        list.appendChild(div);
+      });
+    }
+    function highlightZone(code) {
+      document.querySelectorAll('.zone-card.active').forEach(e => e.classList.remove('active'));
+      const el = document.getElementById('zone-' + code); if (el) { el.classList.add('active'); el.scrollIntoView({ block: 'nearest' }); }
+    }
+
+    // ── Démarrage ────────────────────────────────────────────────────────────
+    (async function init() {
+      const sel = document.getElementById('langSelect');
+      Object.entries(LANGS).forEach(([code, l]) => { const o = document.createElement('option'); o.value = code; o.textContent = l.name; sel.appendChild(o); });
+      let saved = null; try { saved = localStorage.getItem('dalila_lang'); } catch (e) {}
+      const nav = (navigator.language || 'fr').slice(0, 2);
+      const start = saved && LANGS[saved] ? saved : (LANGS[nav] ? nav : 'fr');
+      sel.value = start; setLang(start);
+      appendMessage('bot', t('welcome'), { welcome: true });
+      try { const c = await (await fetch('/api/config')).json(); serverStt = !!c.stt_serveur_disponible; } catch (e) {}
+      loadGovernorates(); loadZones();
+    })();
   </script>
 </body>
 </html>

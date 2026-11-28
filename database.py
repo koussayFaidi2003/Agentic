@@ -6,7 +6,10 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-DB_PATH = Path(__file__).parent / "afi.db"
+import config
+from lexicon import COMMODITE_TYPES
+
+DB_PATH = config.DB_PATH
 
 GOUVERNORATS = {
     1: {"fr": "Tunis", "ar": "تونس"},
@@ -161,10 +164,18 @@ def get_zone_details(code_zone: int) -> Optional[dict]:
     commodites = [
         dict(r)
         for r in cur.execute(
-            "SELECT zc_libelle_francais, zc_libelle_arabe, zc_distance, zc_unite, value FROM zone_commodites WHERE code_zone = ?",
+            """SELECT com_id, TRIM(zc_libelle_francais) AS zc_libelle_francais, TRIM(zc_libelle_arabe) AS zc_libelle_arabe,
+                      zc_distance, zc_unite, value
+               FROM zone_commodites
+               WHERE code_zone = ? AND TRIM(COALESCE(zc_libelle_francais, '')) != '' AND com_id IN (1, 2, 3, 4, 5)""",
             (code_zone,),
         ).fetchall()
     ]
+    for c in commodites:
+        t = COMMODITE_TYPES.get(c["com_id"], {})
+        c["type_fr"] = t.get("fr", "")
+        c["type_ar"] = t.get("ar", "")
+        c["type_id"] = t.get("id", "")
     zone["commodites"] = commodites
 
     # Neighboring activities (project sectors ONLY, no personal promoter names for privacy!)
@@ -296,16 +307,16 @@ def search_knowledge(query: str, limit: int = 5) -> dict:
     return {"connaissances": connaissances, "sources": sources}
 
 
-def save_chat_log(session_id: str, question: str, answer: str, lang: str = "fr") -> Optional[int]:
+def save_chat_log(session_id: str, question: str, answer: str, lang: str = "fr", provider: str = "") -> Optional[int]:
     conn = get_conn()
     try:
         next_id = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM chatbot_logs").fetchone()[0]
         conn.execute(
             """
-            INSERT INTO chatbot_logs (id, session_id, question, answer, lang, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+            INSERT INTO chatbot_logs (id, session_id, question, answer, lang, provider, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
             """,
-            (next_id, session_id, question, answer, lang),
+            (next_id, session_id, question, answer, lang, provider),
         )
         conn.commit()
         return next_id
@@ -362,3 +373,112 @@ def add_source_url(url: str, titre: str, contenu: str) -> dict:
         return {"id": next_id, "url": url, "titre": titre, "chars": len(contenu)}
     finally:
         conn.close()
+
+
+# ── Recherche par proximité et comparaison (BF4, BF10) ───────────────────────
+def commodite_type_ids(near: Optional[str]) -> list[int]:
+    """Convertit 'port', 'ميناء', 'Hafen', 'liman'... en com_id de zone_commodites."""
+    if not near:
+        return []
+    import re as _re
+    q = " " + _re.sub(r"[^\w؀-ۿ]+", " ", near.strip().lower()) + " "
+    ids = []
+    for cid, t in COMMODITE_TYPES.items():
+        names = [t["id"].lower(), t["fr"].lower(), t["en"].lower(), t["ar"]] + [x.lower() for x in t["syn"]]
+        # Arabe : l'article « ال » est collé au mot (الميناء) -> recherche par sous-chaîne
+        if any(n and ((n in q) if _re.search(r"[؀-ۿ]", n) else f" {n} " in q) for n in names):
+            ids.append(cid)
+    return ids
+
+
+def find_best_lots(
+    min_sup: Optional[int] = None,
+    max_sup: Optional[int] = None,
+    near: Optional[str] = None,
+    max_km: Optional[float] = None,
+    gouv: Optional[str] = None,
+    dev_reg: Optional[bool] = None,
+    sort: str = "prix",
+    limit: int = 8,
+) -> dict:
+    """
+    Agent à outils (BF10) : combine en une requête la recherche de lots (superficie),
+    la proximité (port, aéroport, gare, autoroute) et la comparaison (prix ou distance).
+    Tous les chiffres sont calculés en base : prix au m², superficie, coût indicatif = prix × superficie.
+    """
+    type_ids = commodite_type_ids(near)
+    if type_ids and not max_km:
+        max_km = 50.0  # « près de » : 50 km par défaut, modifiable par l'agent
+    conn = get_conn()
+    params: list = []
+    sql = """
+        SELECT l.LOT_ID, l.LOT_NUM, l.LOT_SUP_LOTIS, l.ZONE_ID,
+               z.code_zone, z.zone_libelle_francais, z.zone_libelle_arabe, z.gouv_id, z.prixunitaire, z.zone_devReg
+    """
+    if type_ids:
+        sql += """,
+               (SELECT MIN(zc.zc_distance) FROM zone_commodites zc
+                 WHERE zc.code_zone = z.code_zone AND zc.com_id IN ({ph}) AND zc.zc_distance IS NOT NULL) AS distance_km,
+               (SELECT TRIM(zc.zc_libelle_francais) FROM zone_commodites zc
+                 WHERE zc.code_zone = z.code_zone AND zc.com_id IN ({ph}) AND zc.zc_distance IS NOT NULL
+                 ORDER BY zc.zc_distance LIMIT 1) AS proche_de
+        """.format(ph=",".join("?" for _ in type_ids))
+        params += type_ids + type_ids
+    sql += """
+        FROM lots l
+        JOIN zones z ON l.ZONE_ID = CAST(z.code_zone AS TEXT)
+        WHERE l.LOT_ETAT = 1 AND (l.LOT_PROMOTEUR IS NULL OR l.LOT_PROMOTEUR = '') AND l.LOT_SUP_LOTIS > 0
+    """
+    if min_sup:
+        sql += " AND l.LOT_SUP_LOTIS >= ?"
+        params.append(min_sup)
+    if max_sup:
+        sql += " AND l.LOT_SUP_LOTIS <= ?"
+        params.append(max_sup)
+    if gouv:
+        gids = resolve_gouv_ids(gouv)
+        if gids:
+            sql += f" AND z.gouv_id IN ({','.join('?' for _ in gids)})"
+            params += gids
+    if dev_reg is not None:
+        sql += " AND z.zone_devReg = ?"
+        params.append(1 if dev_reg else 0)
+
+    rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    conn.close()
+
+    if type_ids:
+        rows = [r for r in rows if r.get("distance_km") is not None]
+        if max_km:
+            rows = [r for r in rows if r["distance_km"] <= max_km]
+
+    for r in rows:
+        _enrich_zone(r)
+        prix = r.get("prixunitaire") or 0
+        r["cout_indicatif_dt"] = round(prix * r["LOT_SUP_LOTIS"], 3) if prix else None
+
+    def _key(r):
+        prix = r.get("prixunitaire") or 10**9
+        if sort == "distance" and type_ids:
+            return (r.get("distance_km") or 10**9, prix, r["LOT_SUP_LOTIS"])
+        if sort == "superficie":
+            return (r["LOT_SUP_LOTIS"], prix)
+        return (prix, r.get("distance_km") or 0, r["LOT_SUP_LOTIS"])
+
+    rows.sort(key=_key)
+    # Un résultat par zone (le lot le plus adapté), pour comparer des zones différentes
+    seen, best = set(), []
+    for r in rows:
+        if r["code_zone"] in seen:
+            continue
+        seen.add(r["code_zone"])
+        best.append(r)
+        if len(best) >= limit:
+            break
+    return {
+        "criteres": {"min_sup": min_sup, "max_sup": max_sup, "proche_de": near, "types_commodite": [
+            COMMODITE_TYPES[i]["fr"] for i in type_ids], "max_km": max_km, "gouvernorat": gouv, "tri": sort},
+        "nb_lots_correspondants": len(rows),
+        "resultats": best,
+        "note": "Prix au m² et superficies lus dans la base AFI ; coût indicatif = prix au m² × superficie (hors frais).",
+    }

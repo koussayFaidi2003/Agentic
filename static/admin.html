@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dalila — Espace agent AFI</title>
+  <style>
+    :root { --navy: #0c2340; --blue: #154c8a; --cyan: #00a8cc; --bg: #f4f7fb; --border: #e1e8f0; --muted: #64748b; --ok: #15803d; --ko: #b91c1c; --warn: #b45309; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: #1e293b; font-size: 14px; }
+    header { background: linear-gradient(135deg, var(--navy), var(--blue)); color: #fff; padding: 12px 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 1.05rem; margin: 0; flex: 1; }
+    header input { padding: 6px 10px; border-radius: 8px; border: none; width: 220px; max-width: 100%; }
+    header a { color: #fff; font-size: 0.82rem; }
+    nav { display: flex; gap: 4px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    nav button { border: 1px solid var(--border); background: #f8fafc; border-radius: 16px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+    nav button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+    section { display: none; padding: 16px; } section.on { display: block; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .btn { border: none; background: var(--blue); color: #fff; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .btn.light { background: #fff; color: var(--blue); border: 1px solid var(--blue); } .btn.red { background: var(--ko); }
+    .btn:disabled { opacity: .5; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: start; vertical-align: top; font-size: 0.82rem; }
+    th { background: #f1f5f9; position: sticky; top: 0; }
+    .wrap { overflow-x: auto; max-height: 70vh; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 700; }
+    .published, .ok { background: #dcfce7; color: var(--ok); } .rejected, .rejected_regression, .echec { background: #fee2e2; color: var(--ko); }
+    .rolled_back, .jamais_lue, .importee { background: #f1f5f9; color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .card .v { font-size: 1.5rem; font-weight: 700; color: var(--navy); } .card .l { color: var(--muted); font-size: 0.78rem; }
+    textarea, input[type=text] { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, monospace; font-size: 0.8rem; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow: auto; max-height: 50vh; font-size: 0.78rem; white-space: pre-wrap; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+    .reasons { color: var(--ko); font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dalila — Espace agent AFI (supervision a posteriori)</h1>
+    <input type="password" id="token" placeholder="Jeton administrateur (ADMIN_TOKEN)" />
+    <a href="/">← Dalila</a>
+  </header>
+  <nav id="tabs">
+    <button data-t="journal" class="on">Journal d'apprentissage</button>
+    <button data-t="learn">Lancer l'apprentissage</button>
+    <button data-t="dialect">Questions en dialecte mal comprises</button>
+    <button data-t="sources">Sources (URL)</button>
+    <button data-t="besoins">Besoins exprimés</button>
+    <button data-t="onto">Ontologie</button>
+  </nav>
+
+  <section id="journal" class="on">
+    <div class="bar"><button class="btn" onclick="loadJournal()">Rafraîchir</button>
+      <span class="muted">L'apprentissage publie seul après contrôle ; vous pouvez annuler un ajout a posteriori (BF21). Un ajout annulé n'est plus utilisé.</span></div>
+    <div class="wrap"><table><thead><tr><th>#</th><th>Date</th><th>Type</th><th>Question / terme</th><th>Réponse / concept</th><th>Langue</th><th>Statut</th><th>Contrôle</th><th>Score test</th><th></th></tr></thead><tbody id="jBody"></tbody></table></div>
+  </section>
+
+  <section id="learn">
+    <div class="bar">
+      <button class="btn light" onclick="runLearning(true)">Simulation (sans publier)</button>
+      <button class="btn" onclick="runLearning(false)">Lancer un cycle</button>
+      <button class="btn light" onclick="loadGain()">Mesurer la compréhension par langue (BNF17)</button>
+    </div>
+    <p class="muted">Contrôles automatiques (BF19, BNF18) : source AFI vérifiable · aucun chiffre absent de la source · au moins 2 conversations distinctes · anonymisation · cohérence de l'ontologie · non-régression sur le jeu de test.</p>
+    <div class="cards" id="gainCards"></div>
+    <pre id="learnOut">—</pre>
+  </section>
+
+  <section id="dialect">
+    <div class="bar"><button class="btn" onclick="loadDialect()">Rafraîchir</button><span class="muted">Liste exploitable pour enrichir la base de connaissances (BF12). Questions anonymisées.</span></div>
+    <div class="wrap"><table><thead><tr><th>Log</th><th>Question</th><th>Langue</th><th>Écriture</th><th>Raisons</th></tr></thead><tbody id="dBody"></tbody></table></div>
+  </section>
+
+  <section id="sources">
+    <div class="bar">
+      <input type="text" id="srcUrl" placeholder="https://… (page HTML ou PDF)" style="max-width:420px" />
+      <input type="text" id="srcName" placeholder="organisme (ex : apii)" style="max-width:160px" />
+      <button class="btn" onclick="addSource()">Ajouter et lire</button>
+      <button class="btn light" onclick="refreshAll()">Relire toutes</button>
+    </div>
+    <p class="muted">Seules les URL configurées sont lues (BNF14). En cas d'échec, la dernière version reste utilisée. Les phrases ressemblant à des consignes pour l'IA sont neutralisées.</p>
+    <div class="wrap"><table><thead><tr><th>URL</th><th>Organisme</th><th>État</th><th>Dernière lecture</th><th>Dernier succès</th><th>Caractères</th><th>Erreur</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+  </section>
+
+  <section id="besoins">
+    <div class="bar"><button class="btn" onclick="loadBesoins()">Rafraîchir</button><span class="muted">Demandes hors services couverts (BF24), anonymisées.</span></div>
+    <div class="wrap"><table><thead><tr><th>#</th><th>Date</th><th>Langue</th><th>Question</th><th>Lieu</th><th>Superficie</th><th>Secteur</th></tr></thead><tbody id="bBody"></tbody></table></div>
+  </section>
+
+  <section id="onto">
+    <div class="bar">
+      <button class="btn" onclick="checkOnto()">Vérifier la cohérence (raisonneur OWL-RL)</button>
+      <button class="btn light" onclick="rebuildOnto()">Reconstruire depuis la base AFI</button>
+      <a class="btn light" href="/api/ontology/export?fmt=ttl" style="text-decoration:none">Export Turtle</a>
+      <a class="btn light" href="/api/ontology/export?fmt=owl" style="text-decoration:none">Export OWL/XML</a>
+    </div>
+    <div class="cards" id="ontoCards"></div>
+    <textarea id="sparql" rows="8">PREFIX afi: <http://afi.nat.tn/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?secteur ?organisme ?commodite WHERE {
+  ?s a afi:SecteurActivite ; afi:relevantOrganisme ?o ; afi:needsCommodite ?c ; rdfs:label ?secteur .
+  ?o rdfs:label ?organisme . ?c rdfs:label ?commodite .
+  FILTER(lang(?secteur)="fr" && lang(?organisme)="fr" && lang(?commodite)="fr")
+}</textarea>
+    <div class="bar" style="margin-top:8px"><button class="btn" onclick="runSparql()">Exécuter SPARQL</button>
+      <input type="text" id="resolveQ" placeholder="Tester un terme : 9at3a, Grundstück, أرض…" style="max-width:320px" />
+      <button class="btn light" onclick="resolveTerm()">Résoudre</button></div>
+    <pre id="ontoOut">—</pre>
+  </section>
+
+  <script>
+    const tok = document.getElementById('token');
+    try { tok.value = sessionStorage.getItem('dalila_admin') || ''; } catch (e) {}
+    tok.onchange = () => { try { sessionStorage.setItem('dalila_admin', tok.value); } catch (e) {} };
+    async function api(url, opts = {}) {
+      const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': tok.value, ...(opts.headers || {}) } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || r.status);
+      return j;
+    }
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    document.getElementById('tabs').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      document.querySelectorAll('nav button, section').forEach(x => x.classList.remove('on'));
+      b.classList.add('on'); document.getElementById(b.dataset.t).classList.add('on');
+      ({ journal: loadJournal, dialect: loadDialect, sources: loadSources, besoins: loadBesoins, onto: checkOnto })[b.dataset.t]?.();
+    };
+    function fail(e) { alert('Erreur : ' + e.message); }
+
+    async function loadJournal() {
+      try {
+        const j = await api('/api/learning/journal?limit=100');
+        document.getElementById('jBody').innerHTML = j.entries.map(e => `<tr>
+          <td>${e.id}</td><td>${esc(e.created_at)}</td><td>${esc(e.entry_type)}</td><td>${esc(e.question)}</td><td>${esc((e.answer || '').slice(0, 220))}</td>
+          <td>${esc(e.lang)}</td><td><span class="pill ${esc(e.status)}">${esc(e.status)}</span></td>
+          <td class="reasons">${esc((e.validation_report?.reasons || []).join(' · '))}</td>
+          <td>${e.score_before != null ? `${e.score_before} → ${e.score_after}` : ''}</td>
+          <td>${e.status === 'published' ? `<button class="btn red" onclick="rollback(${e.id})">Annuler</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Journal vide.</td></tr>';
+      } catch (e) { fail(e); }
+    }
+    async function rollback(id) { if (!confirm('Annuler cet ajout ? Il ne sera plus utilisé dans les réponses.')) return; try { await api(`/api/learning/${id}`, { method: 'DELETE' }); loadJournal(); } catch (e) { fail(e); } }
+
+    async function runLearning(dry) {
+      document.getElementById('learnOut').textContent = 'Cycle en cours…';
+      try { document.getElementById('learnOut').textContent = JSON.stringify(await api(`/api/learning/run?dry_run=${dry}`, { method: 'POST' }), null, 2); }
+      catch (e) { document.getElementById('learnOut').textContent = 'Erreur : ' + e.message; }
+    }
+    async function loadGain() {
+      try {
+        const g = await api('/api/learning/gain');
+        document.getElementById('gainCards').innerHTML = `<div class="card"><div class="v">${Math.round(g.score_global * 100)} %</div><div class="l">Score global jeu de test</div></div>` +
+          Object.entries(g.par_langue).map(([l, v]) => `<div class="card"><div class="v">${Math.round(v.taux * 100)} %</div><div class="l">${l} (${v.ok}/${v.total})</div></div>`).join('');
+      } catch (e) { fail(e); }
+    }
+    async function loadDialect() {
+      try {
+        const d = await api('/api/learning/dialect-misunderstood');
+        document.getElementById('dBody').innerHTML = d.questions.map(q => `<tr><td>${q.log_id}</td><td>${esc(q.question)}</td><td>${q.lang}</td><td>${q.script}</td><td>${q.raisons.join(', ')}</td></tr>`).join('')
+          || '<tr><td colspan="5" class="muted">Aucune question en dialecte mal comprise.</td></tr>';
+      } catch (e) { fail(e); }
+    }
+    async function loadSources() {
+      try {
+        const s = await api('/api/sources');
+        document.getElementById('sBody').innerHTML = s.sources.map(x => `<tr>
+          <td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url.slice(0, 70))}</a></td><td>${esc(x.source)}</td>
+          <td><span class="pill ${esc(x.status)}">${esc(x.status)}</span></td><td>${esc(x.derniere_lecture || '')}</td><td>${esc(x.dernier_succes || '')}</td>
+          <td>${x.caracteres ?? ''}</td><td class="reasons">${esc(x.erreur || '')}</td>
+          <td style="white-space:nowrap"><button class="btn light" onclick="refreshOne('${esc(x.url)}')">Relire</button> <button class="btn red" onclick="removeSrc('${esc(x.url)}')">✕</button></td></tr>`).join('');
+      } catch (e) { fail(e); }
+    }
+    async function refreshOne(url) { try { const r = await api('/api/sources/refresh?url=' + encodeURIComponent(url), { method: 'POST' }); if (!r.ok) alert('Échec : ' + r.error); loadSources(); } catch (e) { fail(e); } }
+    async function refreshAll() { try { const r = await api('/api/sources/refresh', { method: 'POST' }); alert(`${r.succes} succès, ${r.echecs} échecs`); loadSources(); } catch (e) { fail(e); } }
+    async function removeSrc(url) { if (!confirm('Retirer cette URL de la configuration ?')) return; try { await api('/api/sources?url=' + encodeURIComponent(url), { method: 'DELETE' }); loadSources(); } catch (e) { fail(e); } }
+    async function addSource() {
+      const url = document.getElementById('srcUrl').value.trim(); if (!url) return;
+      try { const r = await api('/api/sources', { method: 'POST', body: JSON.stringify({ url, source: document.getElementById('srcName').value || 'web' }) });
+        alert(r.ok ? `Lu : ${r.chars} caractères` : 'Échec : ' + r.error); loadSources(); } catch (e) { fail(e); }
+    }
+    async function loadBesoins() {
+      try {
+        const b = await api('/api/besoins?limit=100');
+        document.getElementById('bBody').innerHTML = b.besoins.map(x => { let q = x.questions; try { q = JSON.parse(q).join(' | '); } catch (e) {}
+          return `<tr><td>${x.id}</td><td>${esc(x.created_at)}</td><td>${esc(x.langue)}</td><td>${esc(q)}</td><td>${esc(x.lieux)}</td><td>${esc(x.superficie)}</td><td>${esc(x.secteurs)}</td></tr>`; }).join('');
+      } catch (e) { fail(e); }
+    }
+    async function checkOnto() {
+      try {
+        const c = await api('/api/ontology/check');
+        document.getElementById('ontoCards').innerHTML = `<div class="card"><div class="v" style="color:${c.consistent ? 'var(--ok)' : 'var(--ko)'}">${c.consistent ? 'Cohérente' : 'Incohérente'}</div><div class="l">Raisonneur OWL-RL</div></div>
+          <div class="card"><div class="v">${c.triples.toLocaleString('fr')}</div><div class="l">Triplets RDF</div></div>` +
+          Object.entries(c.instances_par_famille).map(([f, n]) => `<div class="card"><div class="v">${n}</div><div class="l">${f}</div></div>`).join('');
+        if (!c.consistent) document.getElementById('ontoOut').textContent = c.problems.join('\n');
+      } catch (e) { fail(e); }
+    }
+    async function rebuildOnto() { document.getElementById('ontoOut').textContent = 'Reconstruction…'; try { document.getElementById('ontoOut').textContent = JSON.stringify(await api('/api/ontology/rebuild', { method: 'POST' }), null, 2); checkOnto(); } catch (e) { fail(e); } }
+    async function runSparql() { try { document.getElementById('ontoOut').textContent = JSON.stringify(await api('/api/ontology/sparql', { method: 'POST', body: JSON.stringify({ query: document.getElementById('sparql').value }) }), null, 2); } catch (e) { document.getElementById('ontoOut').textContent = 'Erreur : ' + e.message; } }
+    async function resolveTerm() { try { document.getElementById('ontoOut').textContent = JSON.stringify(await api('/api/ontology/resolve?q=' + encodeURIComponent(document.getElementById('resolveQ').value)), null, 2); } catch (e) { fail(e); } }
+    loadJournal();
+  </script>
+</body>
+</html>
