@@ -365,9 +365,9 @@
     function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
     function renderTags(html) {
       return html
-        .replace(/\[\[ZONE:(\d+):([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-zone" data-zone="${escAttr(id)}" data-name="${escAttr(name)}">📍 ${name}</button>`)
-        .replace(/\[\[LOT:(\d+):([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-lot" data-lot="${escAttr(id)}" data-name="${escAttr(name)}">📦 ${name}</button>`)
-        .replace(/\[\[PDF:(\/api\/pdf\/[^:\]]+):([^\]]+)\]\]/g, (_, url, label) => `<a class="tag-btn tag-pdf" href="${escAttr(url)}" target="_blank" rel="noopener">📄 ${label}</a>`)
+        .replace(/\[\[ZONE:(\d+)[:|]([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-zone" data-zone="${escAttr(id)}" data-name="${escAttr(name)}">📍 ${name}</button>`)
+        .replace(/\[\[LOT:(\d+)[:|]([^\]]+)\]\]/g, (_, id, name) => `<button type="button" class="tag-btn tag-lot" data-lot="${escAttr(id)}" data-name="${escAttr(name)}">📦 ${name}</button>`)
+        .replace(/\[\[PDF:(\/api\/pdf\/[^:|\]]+)[:|]([^\]]+)\]\]/g, (_, url, label) => `<a class="tag-btn tag-pdf" href="${escAttr(url)}" target="_blank" rel="noopener">📄 ${label}</a>`)
         .replace(/\[\[CHOIX:([^\]]+)\]\]/g, (_, txt) => `<button type="button" class="tag-btn tag-choix" data-choice="${escAttr(txt)}">👉 ${txt}</button>`)
         .replace(/\[\[FORM:(\d+)\]\]/g, (_, id) => `<div class="form-card" data-form="${id}">…</div>`);
     }
@@ -514,7 +514,7 @@
     }
     // Texte tel qu'il sera prononcé (sans balises ni Markdown)
     function speechText(raw) {
-      return (raw || '').replace(/\[\[(?:ZONE|LOT|PDF):[^:\]]*:([^\]]+)\]\]/g, '$1').replace(/\[\[CHOIX:([^\]]*)\]\]/g, '$1. ')
+      return (raw || '').replace(/\[\[(?:ZONE|LOT|PDF):[^:|]*[:|]([^\]]+)\]\]/g, '$1').replace(/\[\[CHOIX:([^\]]*)\]\]/g, '$1. ')
         .replace(/\[\[FORM:[^\]]*\]\]/g, ' ').replace(/^[\s|:-]+$/gm, ' ').replace(/[#*_`|>]/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, 3000);
     }
     // Découpe en phrases : un premier extrait court pour que la voix démarre vite, puis des extraits d'environ 200 caractères

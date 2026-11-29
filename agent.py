@@ -285,8 +285,8 @@ def _validate_tags(reply: str) -> str:
         ok = conn.execute("SELECT 1 FROM lots WHERE LOT_ID = ?", (m.group(1),)).fetchone()
         return m.group(0) if ok else m.group(2)
 
-    reply = re.sub(r"\[\[ZONE:(\d+):([^\]]+)\]\]", zone_ok, reply)
-    reply = re.sub(r"\[\[LOT:(\d+):([^\]]+)\]\]", lot_ok, reply)
+    reply = re.sub(r"\[\[ZONE:(\d+)[:|]([^\]]+)\]\]", zone_ok, reply)
+    reply = re.sub(r"\[\[LOT:(\d+)[:|]([^\]]+)\]\]", lot_ok, reply)
     conn.close()
     return reply
 
